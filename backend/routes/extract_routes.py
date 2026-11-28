@@ -192,6 +192,10 @@ def _serialize(row: Extraction, data) -> dict:
         "status": row.status,
         "createdAt": row.created_at.isoformat() + "Z",
         "invoice": data,  # the extracted document (invoice or receipt shape)
+        # Why a failed extraction failed. In its own field rather than buried
+        # in the stored payload, so a client never has to parse `invoice` to
+        # find out what went wrong.
+        "errorMessage": row.error_message,
         "files": list_files(row.id),
     }
     # Validation is computed on read rather than stored. It is a pure function
@@ -403,11 +407,7 @@ def extract():
         # traded one failure for a worse one.
         run_extraction(record.id, app=current_app._get_current_object())
         db.session.refresh(record)
-        document = load_document(record) or {}
-        return jsonify({
-            **_serialize(record, document),
-            "usage": usage_for(organization),
-        })
+        return _finished_response(record, organization)
 
     # `wait` defaults to true so every existing client — including API
     # integrations written against the synchronous endpoint — keeps getting
@@ -417,10 +417,7 @@ def extract():
     if _wants_wait(request):
         finished = _await_extraction(record.id, _wait_budget(doc_type))
         if finished is not None:
-            return jsonify({
-                **_serialize(finished, load_document(finished) or {}),
-                "usage": usage_for(organization),
-            })
+            return _finished_response(finished, organization)
 
     # Still running. 202 says "accepted, not finished", and the row is already
     # in History so nothing is lost if the client never comes back.
@@ -435,6 +432,25 @@ def extract():
         "poll": f"/api/extractions/{record.id}",
         "usage": usage_for(organization),
     }), 202
+
+
+def _finished_response(record, organization):
+    """The response for an extraction that has reached a terminal state.
+
+    A failure answers **502**, as it did before extraction moved to a worker.
+    Returning 200 with `status: "failed"` would let any client checking
+    `response.ok` treat a failure as a success, and moving the work to a
+    worker must not smuggle in a contract change like that. The full payload
+    goes with it, so a richer client still gets everything.
+    """
+    payload = {
+        **_serialize(record, load_document(record) or {}),
+        "usage": usage_for(organization),
+    }
+    if record.status == "failed":
+        reason = record.error_message or "Extraction failed."
+        return jsonify({**payload, "error": f"Extraction failed: {reason}"}), 502
+    return jsonify(payload)
 
 
 # How long a waiting request will hold on before answering 202. Shorter than

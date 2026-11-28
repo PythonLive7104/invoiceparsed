@@ -145,10 +145,14 @@ def test_a_failed_extraction_is_recorded_and_costs_no_quota(
         data={"file": (io.BytesIO(b"bytes"), "bad.pdf")},
         headers=headers, content_type="multipart/form-data",
     )
-    assert response.status_code == 200
+    # 502, not 200: a client checking response.ok must not read a failed
+    # extraction as a successful one. This is the contract the endpoint had
+    # before the work moved to a worker, and moving it must not change it.
+    assert response.status_code == 502
     body = response.get_json()
     assert body["status"] == "failed"
     assert "refused" in body["errorMessage"]
+    assert "refused" in body["error"]
 
     with app.app_context():
         from usage import count_usage

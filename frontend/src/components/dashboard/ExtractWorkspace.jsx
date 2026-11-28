@@ -23,7 +23,8 @@ import {
 import { Button } from "@/components/ui/Button";
 import { ResultCard } from "@/components/dashboard/ResultCard";
 import { cn, formatBytes } from "@/lib/utils";
-import { api, apiError } from "@/lib/api";
+import { apiError } from "@/lib/api";
+import { uploadAndAwait } from "@/lib/extract";
 import { useAuth } from "@/lib/auth.jsx";
 import { planAllows } from "@/lib/plans";
 import { track, EVENTS } from "@/lib/analytics";
@@ -51,6 +52,10 @@ export function ExtractWorkspace() {
   const [batchItems, setBatchItems] = useState([]); // batch results
   const [error, setError] = useState(null);
   const [uploadPct, setUploadPct] = useState(0); // single/combine upload progress
+  // Set when the server hands the document to a background worker rather
+  // than finishing it inline. Only long documents reach this, and saying so
+  // beats a spinner that looks identical to a stuck one.
+  const [queued, setQueued] = useState(false);
 
   const atLimit = usage?.atLimit;
   const docLabel = { receipt: "receipt", statement: "bank statement" }[docType] || "invoice";
@@ -113,6 +118,7 @@ export function ExtractWorkspace() {
   // Single file, or several files combined into ONE multi-page invoice.
   async function extractCombined(isCombine) {
     setMode(isCombine ? "combine" : "single");
+    setQueued(false);
     setStatus("processing");
     setError(null);
     setUploadPct(0);
@@ -125,10 +131,13 @@ export function ExtractWorkspace() {
       const fd = new FormData();
       (isCombine ? files : [files[0]]).forEach((f) => fd.append("file", f));
       fd.append("doc_type", docType);
-      const { data } = await api.post("/api/extract", fd, {
+      // Follows a 202 through to the finished row. Almost everything comes
+      // back inline; a long statement is handed to a worker and polled.
+      const data = await uploadAndAwait(fd, {
         onUploadProgress: (e) => {
           if (e.total) setUploadPct(Math.round((e.loaded / e.total) * 100));
         },
+        onQueued: () => setQueued(true),
       });
       setResult({ id: data.id, fileName: data.fileName, invoice: data.invoice, docType: data.docType });
       setUsage(data.usage);
@@ -150,6 +159,7 @@ export function ExtractWorkspace() {
   // Each file → its own invoice, processed sequentially.
   async function extractBatch() {
     setMode("batch");
+    setQueued(false);
     setStatus("processing");
     setBatchItems(files.map((f) => ({ name: f.name, status: "pending" })));
     track(EVENTS.EXTRACT_STARTED, {
@@ -165,7 +175,7 @@ export function ExtractWorkspace() {
         fd.append("file", files[i]);
         fd.append("mode", "batch");
         fd.append("doc_type", docType);
-        const { data } = await api.post("/api/extract", fd, {
+        const data = await uploadAndAwait(fd, {
           onUploadProgress: (e) => {
             if (!e.total) return;
             const pct = Math.round((e.loaded / e.total) * 100);
@@ -237,7 +247,7 @@ export function ExtractWorkspace() {
           mode === "batch" ? (
             <BatchProgress key="batchproc" items={batchItems} />
           ) : (
-            <ProcessingState key="processing" files={files} combine={mode === "combine"} uploadPct={uploadPct} docLabel={docLabel} />
+            <ProcessingState key="processing" files={files} combine={mode === "combine"} uploadPct={uploadPct} docLabel={docLabel} queued={queued} />
           )
         ) : (
           <motion.div key="upload" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
@@ -426,7 +436,7 @@ const PROCESS_STEPS = [
   { icon: Sparkles, label: "Structuring fields" },
 ];
 
-function ProcessingState({ files, combine, uploadPct = 0, docLabel = "invoice" }) {
+function ProcessingState({ files, combine, uploadPct = 0, docLabel = "invoice", queued = false }) {
   // Phase 1: real, determinate upload progress (0–100%).
   // Phase 2: indeterminate server-side extraction (reading → structuring).
   const uploading = uploadPct < 100;
@@ -451,16 +461,25 @@ function ProcessingState({ files, combine, uploadPct = 0, docLabel = "invoice" }
         </span>
       </div>
       <h3 className="text-lg font-semibold text-white">
-        {uploading ? "Uploading…" : `Extracting your ${docLabel}…`}
+        {uploading
+          ? "Uploading…"
+          : queued
+            ? "Still working on it…"
+            : `Extracting your ${docLabel}…`}
       </h3>
       <p className="mt-1 max-w-xs text-sm text-slate-500">
         {uploading
           ? `${combine ? `${files.length} pages` : files[0]?.name || "Your file"}`
-          : combine
-            ? `Merging ${files.length} pages`
-            : docLabel === "bank statement"
-              ? "Statements have many rows — this can take up to a minute."
-              : "Analyzing the document"}
+          : queued
+            // A document long enough to outlast the server's wait budget. It
+            // is safe on a worker now, so say that rather than leaving a
+            // spinner that looks exactly like a stuck one.
+            ? "This one is long, so it is finishing in the background. You can leave this page — it will be in History when it is done."
+            : combine
+              ? `Merging ${files.length} pages`
+              : docLabel === "bank statement"
+                ? "Statements have many rows — this can take up to a minute."
+                : "Analyzing the document"}
       </p>
 
       {/* Determinate upload bar */}

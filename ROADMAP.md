@@ -241,7 +241,7 @@ the sweeper fails rather than leaving it claiming to be busy for ever.
 `openai_service.extract_document` — where the function actually lives. That
 target survives the call moving again, which the previous one did not.
 
-37 tests, exercising the real RQ queue through `fakeredis` rather than only
+27 tests, exercising the real RQ queue through `fakeredis` rather than only
 the inline fallback. That decision paid for itself immediately: it caught two
 bugs that the inline path cannot see and that would both have shipped
 silently. RQ 2.x rejects a job id containing `:`, so `extract:{id}` raised at
@@ -249,6 +249,12 @@ enqueue time — and because an enqueue failure deliberately falls back to
 running inline, the queue would simply never have been used, with nothing to
 show for it but a log line. And RQ does not deduplicate by job id, so a
 double-submit queued the same work twice.
+
+A third was caught on the way: moving the work to a worker had quietly turned
+a failed extraction from **502** into **200 with `status: "failed"`**, which
+any client checking `response.ok` would read as a success. The endpoint
+answers 502 again, with the reason in both `error` and a new `errorMessage`
+field on the payload.
 
 ### [~] F5. CI, linting, and a test baseline
 
