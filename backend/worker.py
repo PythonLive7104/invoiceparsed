@@ -40,16 +40,60 @@ def main() -> int:
         return 1
 
     try:
+        import redis
         from redis import Redis
         from rq import Queue, Worker
     except ImportError:
         logger.error("rq and redis must be installed to run a worker")
         return 1
 
+    class ResilientWorker(Worker):
+        """A worker whose command channel survives an idle socket timeout.
+
+        RQ subscribes to a pubsub channel for remote commands (suspend,
+        resume, kill-horse). Its exception handler says, in its own words,
+        that it exists so the thread can "continue & retry to connect after a
+        connection problem the same way the main worker loop indefinitely
+        retries" - but it only does that for `ConnectionError`. A
+        `TimeoutError`, which is what an idle pubsub socket raises behind a
+        container network or a NAT, falls through to `raise` and kills the
+        thread.
+
+        The worker itself is unaffected and keeps processing jobs, so this is
+        not fatal - but it dumps a traceback that reads like a crash and
+        silently costs the deployment its control channel. Treating a timeout
+        the way RQ already treats a connection error restores both.
+        """
+
+        def _pubsub_exception_handler(self, exc, pubsub, pubsub_thread):
+            if isinstance(exc, redis.exceptions.TimeoutError):
+                self.log.debug(
+                    "pubsub socket went idle; resubscribing: %s", exc
+                )
+                # Returning rather than raising lets redis-py's thread loop
+                # go round again, which reconnects and re-subscribes.
+                return
+            super()._pubsub_exception_handler(exc, pubsub, pubsub_thread)
+
     requested = [name for name in sys.argv[1:] if name in QUEUES]
     names = requested or list(QUEUES)
 
-    connection = Redis.from_url(url)
+    connection = Redis.from_url(
+        url,
+        # Long enough to connect, short enough to fail fast if Redis is gone.
+        socket_connect_timeout=5,
+        # Keeps an idle connection alive through container networking rather
+        # than letting it be silently dropped and rediscovered as an error.
+        socket_keepalive=True,
+        # redis-py pings a connection that has been idle this long and
+        # replaces it if it is dead. This is the documented remedy for the
+        # pubsub thread above, and it also keeps the main loop's BLPOP honest.
+        health_check_interval=30,
+        # socket_timeout is deliberately NOT set: RQ's Worker._set_connection
+        # raises it to its own connection_timeout (dequeue_timeout + 10, so
+        # 415s at the default worker_ttl of 420) and only ever raises it, so
+        # anything smaller set here would be overridden without a word.
+    )
     # Fail loudly and immediately rather than idling against a dead Redis:
     # a worker that looks healthy and is doing nothing is worse than one that
     # restarts.
@@ -73,9 +117,20 @@ def main() -> int:
                            "worker", swept)
 
     queues = [Queue(name, connection=connection) for name in names]
-    logger.info("worker starting on queues: %s", ", ".join(names))
 
-    worker = Worker(queues, connection=connection)
+    worker = ResilientWorker(queues, connection=connection)
+    # Reported because a pubsub thread dying on an idle timeout is governed by
+    # this value, and it is set in three places that can disagree: here, RQ's
+    # _set_connection, and anything in the environment. Printing what the
+    # connection ACTUALLY ended up with turns the next such report from a
+    # guess into a reading.
+    logger.info(
+        "worker starting on queues: %s (socket_timeout=%s, health_check=%s)",
+        ", ".join(names),
+        connection.connection_pool.connection_kwargs.get("socket_timeout"),
+        connection.connection_pool.connection_kwargs.get("health_check_interval"),
+    )
+
     worker.work(with_scheduler=True)
     return 0
 
