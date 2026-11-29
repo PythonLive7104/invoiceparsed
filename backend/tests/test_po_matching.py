@@ -1506,16 +1506,19 @@ def test_a_receipt_is_not_matched_against_purchase_orders(
 def test_a_matching_failure_does_not_lose_the_upload(
     app, client, owner, supplier, monkeypatch
 ):
-    """The customer has already paid to process this document."""
-    import routes.extract_routes as er
+    """The customer has already paid to process this document.
 
+    Patched at `po_matching.auto_match`, where the function lives: F4 moved
+    the call out of the route and into the extraction job, and a stub aimed
+    at the route module would now be patching an attribute that is not there.
+    """
     headers = auth_header(app, owner)
     po = create_po(client, headers, supplier["id"])
 
     def explode(*args, **kwargs):
         raise RuntimeError("matching is broken")
 
-    monkeypatch.setattr(er, "auto_match", explode)
+    monkeypatch.setattr("po_matching.auto_match", explode)
     body = upload(client, app, monkeypatch, headers,
                   invoice_doc(reference=po["poNumber"]))
     assert body["id"]
