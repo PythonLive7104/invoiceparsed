@@ -127,13 +127,13 @@ def test_no_boolean_column_gets_an_integer_default():
     bad = []
     for path in MIGRATIONS:
         text = path.read_text(encoding="utf-8")
-        for m in re.finditer(r"sa\.Boolean\(\)[^)]*?server_default=sa\.text\(['\"][01]['\"]\)",
-                             text, re.S):
+        pattern = r"sa\.Boolean\(\)[^)]*?server_default=sa\.text\(['\"][01]['\"]\)"
+        if re.search(pattern, text, re.S):
             bad.append(path.name)
     for table in db.metadata.tables.values():
         for col in table.columns:
             d = col.server_default
-            if d is not None and col.type.__class__.__name__ == "Boolean":
-                if str(getattr(d.arg, "text", d.arg)).strip() in ("0", "1"):
-                    bad.append(f"{table.name}.{col.name}")
+            is_bool = col.type.__class__.__name__ == "Boolean"
+            if d is not None and is_bool and str(getattr(d.arg, "text", d.arg)).strip() in ("0", "1"):
+                bad.append(f"{table.name}.{col.name}")
     assert not bad, bad

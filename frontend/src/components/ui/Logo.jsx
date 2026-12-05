@@ -1,28 +1,19 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
+// The "IP" tile: the same mark as the favicon and the installed-app icon, so
+// the site, the browser tab and the home-screen icon are one logo.
 export function LogoMark({ className }) {
   return (
-    <span
-      className={cn(
-        "relative grid place-items-center rounded-xl bg-brand-gradient shadow-glow-sm",
-        className,
-      )}
-    >
-      <svg viewBox="0 0 24 24" fill="none" className="h-[60%] w-[60%] text-white" aria-hidden>
-        <path
-          d="M6 3.5h7.5L18 8v12.5H6z"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M12.5 11.2l.85 1.95 1.95.85-1.95.85-.85 1.95-.85-1.95L9.7 14l1.95-.85.85-1.95z"
-          fill="currentColor"
-        />
-        <path d="M8.4 8.2h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
-    </span>
+    <svg viewBox="0 0 512 512" className={cn("shrink-0", className)} role="img" aria-label="InvoiceParsed">
+      <rect x="4" y="4" width="504" height="504" rx="104" fill="#0d1421" stroke="#818cf8" strokeWidth="8" />
+      <rect x="155" y="175" width="44" height="160" fill="#fff" />
+      <path
+        fill="#818cf8"
+        fillRule="evenodd"
+        d="M235 175h58c47 0 75 27 75 62s-28 62-75 62h-15v36h-43zM278 213v47h14c20 0 31-9 31-23s-11-24-31-24z"
+      />
+    </svg>
   );
 }
 
