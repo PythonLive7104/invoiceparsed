@@ -550,7 +550,7 @@ class Supplier(db.Model):
     # is never suggested for them, rather than relying on whoever is paying to
     # remember.
     withholding_exempt = db.Column(
-        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+        db.Boolean, nullable=False, default=False, server_default=db.false()
     )
     withholding_exempt_note = db.Column(db.String(300), nullable=True)
 
@@ -2311,7 +2311,7 @@ class TaxSettings(db.Model):
     # default rate would quietly make this a Nigerian-only product.
     expected_vat_rate = db.Column(db.Numeric(9, 4), nullable=True)
     vat_registered = db.Column(
-        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+        db.Boolean, nullable=False, default=False, server_default=db.false()
     )
     tax_identification_number = db.Column(db.String(60), nullable=True)
 
@@ -2320,7 +2320,7 @@ class TaxSettings(db.Model):
     # suggesting it, and most organizations outside the regimes that require
     # it should never see this feature at all.
     withholding_enabled = db.Column(
-        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+        db.Boolean, nullable=False, default=False, server_default=db.false()
     )
 
     # Whether the withholding base includes VAT. It should not: withholding is
@@ -2329,7 +2329,7 @@ class TaxSettings(db.Model):
     # supplier's income. Configurable because jurisdictions differ and
     # because being wrong about it is a real cost either way.
     withholding_on_gross = db.Column(
-        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+        db.Boolean, nullable=False, default=False, server_default=db.false()
     )
 
     # The day of the following month by which withheld tax must be remitted
@@ -2397,7 +2397,7 @@ class TaxRule(db.Model):
 
     priority = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     active = db.Column(
-        db.Boolean, nullable=False, default=True, server_default=db.text("1")
+        db.Boolean, nullable=False, default=True, server_default=db.true()
     )
     note = db.Column(db.String(300), nullable=True)
 
@@ -2607,7 +2607,7 @@ class CategoryRule(db.Model):
 
     priority = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     active = db.Column(
-        db.Boolean, nullable=False, default=True, server_default=db.text("1")
+        db.Boolean, nullable=False, default=True, server_default=db.true()
     )
 
     # How often this rule has fired. Not a statistic for its own sake: a rule
@@ -2669,7 +2669,7 @@ class EmailIntakeSettings(db.Model):
     # before anybody has decided who may send them is the thing this feature
     # must not be.
     enabled = db.Column(
-        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+        db.Boolean, nullable=False, default=False, server_default=db.false()
     )
 
     # Treat an address matching a supplier record's email as allowed without
@@ -2677,7 +2677,7 @@ class EmailIntakeSettings(db.Model):
     # the organization already buys from - but it is a decision, so it is a
     # setting rather than behaviour.
     trust_known_suppliers = db.Column(
-        db.Boolean, nullable=False, default=True, server_default=db.text("1")
+        db.Boolean, nullable=False, default=True, server_default=db.true()
     )
 
     # What arrives from an unlisted sender: quarantine (default) or reject.
@@ -2930,7 +2930,7 @@ class AssistantQuery(db.Model):
     # answered | clarify | unsupported | refused | invalid | unavailable | error
     outcome = db.Column(db.String(20), nullable=False, index=True)
     narrated = db.Column(
-        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+        db.Boolean, nullable=False, default=False, server_default=db.false()
     )
     narrative_rejected = db.Column(db.String(40), nullable=True)
     row_count = db.Column(

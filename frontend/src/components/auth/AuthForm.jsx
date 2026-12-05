@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Loader2, Mail, Lock, User as UserIcon, AlertCircle, MailCheck } from "lucide-react";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
 import { GoogleButton, googleEnabled } from "@/components/auth/GoogleButton";
 import { useAuth, apiError } from "@/lib/auth.jsx";
@@ -185,12 +186,21 @@ function Field({ icon, label, value, onChange, ...rest }) {
         <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
           {icon}
         </span>
-        <input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-11 w-full rounded-xl border border-white/10 bg-ink-900/60 pl-10 pr-3.5 text-sm text-white placeholder:text-slate-600 outline-none transition-colors focus:border-brand-400/60 focus:ring-2 focus:ring-brand-400/20"
-          {...rest}
-        />
+        {rest.type === "password" ? (
+          <PasswordInput
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className="h-11 w-full rounded-xl border border-white/10 bg-ink-900/60 pl-10 pr-3.5 text-sm text-white placeholder:text-slate-600 outline-none transition-colors focus:border-brand-400/60 focus:ring-2 focus:ring-brand-400/20"
+            {...rest}
+          />
+        ) : (
+          <input
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className="h-11 w-full rounded-xl border border-white/10 bg-ink-900/60 pl-10 pr-3.5 text-sm text-white placeholder:text-slate-600 outline-none transition-colors focus:border-brand-400/60 focus:ring-2 focus:ring-brand-400/20"
+            {...rest}
+          />
+        )}
       </span>
     </label>
   );

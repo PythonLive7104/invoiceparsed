@@ -36,7 +36,7 @@ def upgrade():
         sa.Column('keyword', sa.String(length=120), nullable=True),
         sa.Column('priority', sa.Integer(), nullable=False, server_default='0'),
         sa.Column('active', sa.Boolean(), nullable=False,
-                  server_default=sa.text('1')),
+                  server_default=sa.true()),
         sa.Column('match_count', sa.Integer(), nullable=False,
                   server_default='0'),
         sa.Column('created_at', sa.DateTime(), nullable=True),

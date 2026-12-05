@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/lib/auth.jsx";
 import { trackPageview } from "@/lib/analytics";
+import { InstallPrompt } from "@/components/InstallPrompt";
 import { ChatWidget } from "@/components/support/ChatWidget";
 import Landing from "@/pages/Landing.jsx";
 import { Loader2 } from "lucide-react";
@@ -158,6 +159,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
     </Suspense>
+    <InstallPrompt />
     <ChatWidget />
     </>
   );

@@ -36,7 +36,7 @@ how that is kept visible.
 | §5 Anomaly detection | P4.4 | Done — eleven explainable rules, never called fraud |
 | §6 AI financial assistant | P4.5 | Done — picks a report, never touches data, cannot invent a figure |
 | §7 Email-based invoice submission | P2.8 | Done — signed webhook, allow-list, quarantine |
-| §7 Mobile-friendly upload and review | P3.0 | Done — camera capture and a card layout for review |
+| §7 Mobile-friendly upload and review | P3.0 | Done — camera capture and a card layout for review; installable from the browser (home-screen prompt) instead of a store app |
 | §7 API and webhooks | P1.x | Done |
 | §7 Excel / CSV / JSON export | P1.5 | Done |
 | §7 Accounting software integration | P5.1 | Done as tracked file exports with reconciliation; no live connector |

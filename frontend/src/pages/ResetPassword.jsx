@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2, Lock, AlertCircle } from "lucide-react";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { Button } from "@/components/ui/Button";
 import { useAuth, apiError } from "@/lib/auth.jsx";
@@ -82,8 +83,7 @@ function PasswordField({ label, value, onChange, autoComplete }) {
         <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
           <Lock size={16} />
         </span>
-        <input
-          type="password"
+        <PasswordInput
           required
           autoComplete={autoComplete}
           value={value}

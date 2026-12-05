@@ -59,6 +59,15 @@ const audiences = AUDIENCES;
 const features = FEATURES;
 const steps = STEPS;
 
+const CYCLE_BOXES = [
+  ["Capture", "Upload, phone camera, or email to your own inbox address with an approved-sender list."],
+  ["Extract", "AI reads invoices, receipts and bank statements into structured data, with a confidence score on every field."],
+  ["Match", "Three-way check of each invoice against what was ordered and what arrived. Price rises and short deliveries are flagged."],
+  ["Approve", "Route each invoice to the right person by amount, department or supplier, with VAT and withholding checks."],
+  ["Pay & reconcile", "Ageing payables ledger, bank-statement reconciliation, and tracked CSV exports for your accountant."],
+  ["Report & ask", "Totals come from SQL, not estimates. Ask in plain English; the assistant cannot invent a number."],
+];
+
 export default function Landing() {
   const [segment, setSegment] = useState("personal");
   const planIds = plansForSegment(segment);
@@ -70,10 +79,25 @@ export default function Landing() {
       <MarketingNav />
       <Hero />
 
-      {/* Answer-first paragraph for AEO — visually subtle, crawler-visible. */}
-      <p className="container-page -mt-2 max-w-3xl pb-2 text-base leading-relaxed text-slate-400">
-        {ANSWER}
-      </p>
+      {/* Answer-first text for answer engines, kept as screen-reader text so the
+          page and the crawled HTML say the same thing; sighted visitors get the
+          boxes below instead of a wall of text. */}
+      <p className="sr-only">{ANSWER}</p>
+
+      <section aria-label="How InvoiceParsed works" className="container-page pb-6">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {CYCLE_BOXES.map(([title, text], i) => (
+            <Reveal key={title} delay={i * 0.06}>
+              <div className="group h-full rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 transition duration-300 hover:-translate-y-1 hover:border-brand-400/40 hover:bg-white/[0.05]">
+                <div className="text-xs font-semibold text-brand-400">Step {i + 1}</div>
+                <div className="mt-1 font-semibold text-white">{title}</div>
+                <p className="mt-1 text-sm leading-relaxed text-slate-400">{text}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+        <p className="mt-3 text-center text-sm text-slate-500">It never moves money by itself.</p>
+      </section>
 
       {/* Try-before-signup — the first thing a visitor can actually do. */}
       <TryItFree />
@@ -252,7 +276,7 @@ export default function Landing() {
                       variant={a.id === "business" ? "primary" : "secondary"}
                       onClick={() => setSegment(a.id)}
                     >
-                      {a.id === "business" ? "Talk to us / start free" : "Start free"}
+                      Start free
                       <ArrowRight size={16} />
                     </Button>
                   </div>

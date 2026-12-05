@@ -14,6 +14,7 @@ import {
   Coins,
   Receipt,
 } from "lucide-react";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { api } from "@/lib/api";
@@ -94,10 +95,17 @@ function Field({ icon, label, ...rest }) {
             {icon}
           </span>
         )}
-        <input
-          className="h-11 w-full rounded-xl border border-white/10 bg-ink-900/60 pl-10 pr-3.5 text-sm text-white placeholder:text-slate-600 outline-none transition-colors focus:border-brand-400/60 focus:ring-2 focus:ring-brand-400/20 disabled:opacity-60"
-          {...rest}
-        />
+        {rest.type === "password" ? (
+          <PasswordInput
+            className="h-11 w-full rounded-xl border border-white/10 bg-ink-900/60 pl-10 pr-3.5 text-sm text-white placeholder:text-slate-600 outline-none transition-colors focus:border-brand-400/60 focus:ring-2 focus:ring-brand-400/20 disabled:opacity-60"
+            {...rest}
+          />
+        ) : (
+          <input
+            className="h-11 w-full rounded-xl border border-white/10 bg-ink-900/60 pl-10 pr-3.5 text-sm text-white placeholder:text-slate-600 outline-none transition-colors focus:border-brand-400/60 focus:ring-2 focus:ring-brand-400/20 disabled:opacity-60"
+            {...rest}
+          />
+        )}
       </span>
     </label>
   );

@@ -35,12 +35,12 @@ def upgrade():
         sa.Column('organization_id', sa.String(), nullable=False),
         sa.Column('expected_vat_rate', sa.Numeric(9, 4), nullable=True),
         sa.Column('vat_registered', sa.Boolean(), nullable=False,
-                  server_default=sa.text('0')),
+                  server_default=sa.false()),
         sa.Column('tax_identification_number', sa.String(length=60), nullable=True),
         sa.Column('withholding_enabled', sa.Boolean(), nullable=False,
-                  server_default=sa.text('0')),
+                  server_default=sa.false()),
         sa.Column('withholding_on_gross', sa.Boolean(), nullable=False,
-                  server_default=sa.text('0')),
+                  server_default=sa.false()),
         sa.Column('remittance_day_of_month', sa.Integer(), nullable=False,
                   server_default='21'),
         sa.Column('updated_at', sa.DateTime(), nullable=True),
@@ -69,7 +69,7 @@ def upgrade():
         sa.Column('minimum_amount', sa.Numeric(18, 4), nullable=True),
         sa.Column('priority', sa.Integer(), nullable=False, server_default='0'),
         sa.Column('active', sa.Boolean(), nullable=False,
-                  server_default=sa.text('1')),
+                  server_default=sa.true()),
         sa.Column('note', sa.String(length=300), nullable=True),
         sa.Column('created_at', sa.DateTime(), nullable=True),
         sa.Column('created_by_user_id', sa.String(), nullable=True),
@@ -132,7 +132,7 @@ def upgrade():
                                       nullable=True))
         batch_op.add_column(sa.Column(
             'withholding_exempt', sa.Boolean(), nullable=False,
-            server_default=sa.text('0'),
+            server_default=sa.false(),
         ))
         batch_op.add_column(sa.Column('withholding_exempt_note',
                                       sa.String(length=300), nullable=True))

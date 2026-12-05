@@ -36,7 +36,7 @@ def upgrade():
         sa.Column('params', sa.Text(), nullable=True),
         sa.Column('outcome', sa.String(length=20), nullable=False),
         sa.Column('narrated', sa.Boolean(), nullable=False,
-                  server_default=sa.text('0')),
+                  server_default=sa.false()),
         sa.Column('narrative_rejected', sa.String(length=40), nullable=True),
         sa.Column('row_count', sa.Integer(), nullable=False,
                   server_default='0'),

@@ -115,3 +115,25 @@ def test_no_migration_adds_a_not_null_column_without_a_default():
         "or the migration fails on any database that already has rows:\n  "
         + "\n  ".join(offenders)
     )
+
+
+def test_no_boolean_column_gets_an_integer_default():
+    """PostgreSQL rejects `BOOLEAN DEFAULT 0`; SQLite accepts it, so tests alone
+    would never notice. Use sa.true()/sa.false(). This broke a production
+    upgrade once: the backend refused to start and every request was a 502."""
+    import models  # noqa: F401
+    from extensions import db
+
+    bad = []
+    for path in MIGRATIONS:
+        text = path.read_text(encoding="utf-8")
+        for m in re.finditer(r"sa\.Boolean\(\)[^)]*?server_default=sa\.text\(['\"][01]['\"]\)",
+                             text, re.S):
+            bad.append(path.name)
+    for table in db.metadata.tables.values():
+        for col in table.columns:
+            d = col.server_default
+            if d is not None and col.type.__class__.__name__ == "Boolean":
+                if str(getattr(d.arg, "text", d.arg)).strip() in ("0", "1"):
+                    bad.append(f"{table.name}.{col.name}")
+    assert not bad, bad
