@@ -38,7 +38,7 @@ from po_matching import evaluate
 from roles import DOCUMENTS_EXPORT, DOCUMENTS_WRITE
 from tenancy import current_organization, require_permission, scoped
 from usage import usage_for
-from validation import validate_invoice
+from validation import validate_for_organization
 from xlsx_util import document_to_xlsx
 
 extract_bp = Blueprint("extract", __name__, url_prefix="/api")
@@ -174,7 +174,7 @@ def _record_processing_stats(row: Extraction, data, *, elapsed_ms=None) -> None:
         row.processing_ms = int(elapsed_ms)
     row.extracted_field_count = _count_filled(data)
     if row.doc_type == "invoice" and isinstance(data, dict):
-        verdict = validate_invoice(data)
+        verdict = validate_for_organization(data, row.organization_id)
         row.validation_status = verdict["status"]
         row.validation_issue_count = verdict["issueCount"]
     else:
@@ -202,7 +202,9 @@ def _serialize(row: Extraction, data) -> dict:
     # of the document, so recomputing keeps it correct after a user edits a
     # field - a stored verdict would go stale the moment someone fixes a total.
     if row.doc_type == "invoice" and isinstance(data, dict):
-        payload["validation"] = validate_invoice(data)
+        payload["validation"] = validate_for_organization(
+            data, row.organization_id
+        )
     payload["duplicates"] = _duplicates_for(row.id)
     payload["corrections"] = _corrections_for(row.id)
     if row.doc_type == "invoice" and isinstance(data, dict):

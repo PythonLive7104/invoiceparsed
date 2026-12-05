@@ -43,7 +43,10 @@ from models import (
     ApprovalRequestStep,
     ApprovalRule,
     ApprovalRuleStep,
+    Extraction,
+    InvoiceMatch,
     OrganizationMembership,
+    PurchaseOrder,
 )
 from money import to_decimal
 from roles import APPROVALS_ACT, role_allows
@@ -74,6 +77,60 @@ def _text_matches(condition, value) -> bool:
     if condition in (None, ""):
         return True
     return (value or "").strip().lower() == condition.strip().lower()
+
+
+def order_facts(po: PurchaseOrder) -> dict:
+    """What a rule can match a purchase order on."""
+    return {
+        "amount": po.total,
+        "currency": po.currency,
+        "department": po.department,
+        "costCenter": po.cost_center,
+        "project": po.project,
+        "category": po.category,
+        "supplierId": po.supplier_id,
+    }
+
+
+def invoice_facts(record: Extraction) -> dict:
+    """What a rule can match an invoice on.
+
+    Thinner than a purchase order's: an invoice carries no department, cost
+    centre or project of its own. Where it is matched to an order, those are
+    inherited from the order - which is the right answer rather than a
+    convenience, because the department that committed the spend is the one
+    that should authorize paying for it, and the invoice is only ever the
+    supplier's account of that commitment.
+
+    Lives here rather than beside the routes that needed it first because two
+    unrelated subsystems now ask the same question of an invoice - who must
+    approve it (P2.5b) and what tax should be withheld from it (P2.9) - and
+    two copies of this inheritance rule would answer it differently the first
+    time either was edited.
+    """
+    facts = {
+        "amount": record.total,
+        "currency": record.currency,
+        "supplierId": record.supplier_id,
+        "department": None,
+        "costCenter": None,
+        "project": None,
+        "category": None,
+    }
+    match = InvoiceMatch.query.filter_by(extraction_id=record.id).first()
+    if match is None or match.status == InvoiceMatch.REJECTED:
+        return facts
+    po = PurchaseOrder.query.filter_by(
+        id=match.purchase_order_id, organization_id=record.organization_id
+    ).first()
+    if po is not None:
+        facts.update({
+            "department": po.department,
+            "costCenter": po.cost_center,
+            "project": po.project,
+            "category": po.category,
+        })
+    return facts
 
 
 def rule_matches(rule: ApprovalRule, facts: dict) -> bool:

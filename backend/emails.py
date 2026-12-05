@@ -240,6 +240,58 @@ def send_payment_receipt(
     return _send(to, f"Your InvoiceParsed receipt — {amount_str} {cur}", _layout("Payment receipt", body))
 
 
+def send_bank_details_changed(
+    to: str,
+    *,
+    supplier_name: str,
+    actor_label: str,
+    changes: list[tuple[str, str, str]],
+    organization_name: str | None = None,
+    from_document: bool = False,
+) -> bool:
+    """Tell somebody that a supplier's payment details moved.
+
+    `changes` is (label, old, new) with the values ALREADY masked by
+    bank_alerts - this function does not see an account number and must not
+    start to. The wording matters more than most: the useful instruction is
+    not "check this" but "confirm by a channel you chose, not one you were
+    given", because being handed a phone number to verify against is how the
+    verification step gets captured too.
+    """
+    rows = "".join(
+        f'<li style="margin:0 0 6px"><strong>{_escape(label)}</strong>: '
+        f"{_escape(old or 'not set')} &rarr; {_escape(new or 'not set')}</li>"
+        for label, old, new in changes
+    )
+    where = f" in {organization_name}" if organization_name else ""
+    body = (
+        _para(
+            f"{_escape(actor_label)} "
+            f"{'set' if from_document else 'changed'} the payment details for "
+            f"<strong>{_escape(supplier_name)}</strong>{_escape(where)}."
+        )
+        + f'<ul style="color:#94a3b8;font-size:14px;padding-left:18px">{rows}</ul>'
+        + _para(
+            "These details came off an uploaded document, so nobody chose "
+            "them. Confirm them before you pay anything to this supplier."
+            if from_document else
+            "If you were expecting this, open the supplier and acknowledge it "
+            "so the alert clears. If you were not, do not pay this supplier "
+            "until you have confirmed the details by a channel you chose - "
+            "not one you were given."
+        )
+        + _muted(
+            "Only the last few characters are shown. InvoiceParsed never "
+            "changes payment details from a scanned document."
+        )
+    )
+    return _send(
+        to,
+        f"Payment details changed: {supplier_name}",
+        _layout("A supplier's payment details changed", body),
+    )
+
+
 def send_custom(to: str, subject: str, heading: str, body_html: str, reply_to: str | None = None) -> bool:
     """Send an admin-composed message, wrapped in the branded layout.
 

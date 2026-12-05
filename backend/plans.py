@@ -70,8 +70,16 @@ PLANS = {
         "features": [
             "Everything in Starter",
             "Unlimited invoices & receipts",
-            "Suppliers, purchase orders & invoice matching",
-            "Approvals with roles & permissions",
+            "Invoice inbox by email",
+            "Suppliers, purchase orders & deliveries",
+            "Three-way invoice matching",
+            "Approval workflows, roles & delegation",
+            "VAT checks & withholding tax",
+            "Payables ledger & bank reconciliation",
+            "Spend analytics & ageing reports",
+            "Anomaly checks on every invoice",
+            "Ask questions in plain English",
+            "Export to accounting software (CSV)",
             "REST API access + webhooks",
         ],
     },
@@ -117,7 +125,7 @@ PLAN_ORDER = ["free", "starter", "pro", "business"]
 # three slightly different descriptions of the same boundary is how a
 # product ends up telling customers two different things.
 PAYABLES = "payables"
-PAYABLES_FEATURE = "Suppliers, purchase orders and invoice matching"
+PAYABLES_FEATURE = "Accounts payable"
 
 
 

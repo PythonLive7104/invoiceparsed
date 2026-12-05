@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { api } from "@/lib/api";
 import { useAuth, apiError } from "@/lib/auth.jsx";
+import { CategoryRules } from "@/components/dashboard/CategoryRules";
+import { ValidationSettings } from "@/components/dashboard/ValidationSettings";
 import { PERMISSIONS } from "@/lib/permissions";
 import { formatDate } from "@/lib/utils";
 
@@ -33,6 +35,13 @@ export default function Settings() {
       </header>
 
       <OrganizationCard />
+      {/* Organization configuration, like the matching tolerances: a category
+          routes approvals, so it belongs behind the admin gate rather than
+          beside the invoice it labels. */}
+      {/* Before categories: what makes a document usable comes before what
+          kind of spend it is. */}
+      <ValidationSettings />
+      <CategoryRules />
       <ProfileCard />
       <PasswordCard hasPassword={user?.hasPassword} />
       <PlanCard />

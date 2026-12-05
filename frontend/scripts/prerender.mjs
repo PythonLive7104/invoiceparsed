@@ -26,6 +26,7 @@ import {
   STATS,
   FEATURES,
   PAYABLES_SECTION,
+  REPORTING,
   STEPS,
   AUDIENCES,
 } from "../src/content/home.js";
@@ -109,12 +110,20 @@ function homeBodyHtml() {
     PAYABLES_SECTION.features
       .map((f) => `<div><h3>${esc(f.title)}</h3><p>${esc(f.desc)}</p></div>`)
       .join("") +
+    `<p>${esc(PAYABLES_SECTION.assurance)}</p>` +
     `</section>`;
   // Step count comes from the data: the heading said "three steps" while
   // STEPS had four, and a static page that contradicts itself is worse than
   // one that says nothing.
+  const reporting =
+    `<section><h2>${esc(REPORTING.title)}</h2>` +
+    `<p>${esc(REPORTING.blurb)}</p>` +
+    REPORTING.points
+      .map((p) => `<div><h3>${esc(p.title)}</h3><p>${esc(p.desc)}</p></div>`)
+      .join("") +
+    `</section>`;
   const steps =
-    `<section><h2>From file to data in ${STEPS.length} steps</h2>` +
+    `<section><h2>From document to payment in ${STEPS.length} steps</h2>` +
     STEPS.map((s, i) => `<div><h3>Step ${i + 1}: ${esc(s.title)}</h3><p>${esc(s.desc)}</p></div>`).join("") +
     `</section>`;
   const audiences =
@@ -129,7 +138,7 @@ function homeBodyHtml() {
     `<p>${esc(HERO.subhead)}</p>` +
     `<p><a href="${HERO.primaryCta.to}">${esc(HERO.primaryCta.label)}</a></p></header>` +
     `<p>${esc(ANSWER)}</p>` +
-    stats + features + payables + steps + audiences + pricingHtml() +
+    stats + features + payables + reporting + steps + audiences + pricingHtml() +
     faqHtml(SITE_FAQS)
   );
 }
@@ -158,11 +167,34 @@ function indexLinksHtml(path) {
   );
 }
 
+/**
+ * The accounts-payable page's real content, drawn from the same source as the
+ * live page so the two cannot drift. Without this the crawler saw a heading
+ * and a meta description on the one page written to be found for what the
+ * product has become.
+ */
+function accountsPayableHtml() {
+  return (
+    `<section><h2>${esc(PAYABLES_SECTION.title)}</h2>` +
+    `<p>${esc(PAYABLES_SECTION.blurb)}</p>` +
+    PAYABLES_SECTION.features
+      .map((f) => `<div><h3>${esc(f.title)}</h3><p>${esc(f.desc)}</p></div>`)
+      .join("") +
+    `<p>${esc(PAYABLES_SECTION.assurance)}</p></section>` +
+    `<section><h2>${esc(REPORTING.title)}</h2><p>${esc(REPORTING.blurb)}</p>` +
+    REPORTING.points
+      .map((p) => `<div><h3>${esc(p.title)}</h3><p>${esc(p.desc)}</p></div>`)
+      .join("") +
+    `</section>`
+  );
+}
+
 /** Baseline crawler-visible body for a static page: H1 + intro (+ pricing/links/FAQ). */
 function staticBodyHtml(path, page, faqs) {
   const heading = page.title.replace(new RegExp(` — ${SITE.name}$`), "").split(" — ")[0];
   return (
     `<h1>${esc(heading)}</h1><p>${esc(page.description)}</p>` +
+    (path === "/accounts-payable" ? accountsPayableHtml() : "") +
     (path === "/pricing" ? pricingHtml() : "") +
     indexLinksHtml(path) +
     faqHtml(faqs)

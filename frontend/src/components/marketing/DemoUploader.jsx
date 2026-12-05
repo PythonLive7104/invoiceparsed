@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   UploadCloud,
+  Camera,
   FileText,
   Receipt,
   Loader2,
@@ -62,6 +63,25 @@ export function DemoUploader({ initialDemo }) {
     setFile(accepted[0]);
     setStatus("selected");
   }, []);
+
+  // A visitor on a phone with a paper invoice in front of them is the best
+  // first touch this page gets. Gated on a coarse pointer rather than the
+  // user agent, which is wrong about tablets every few years.
+  const [handheld, setHandheld] = useState(false);
+  useEffect(() => {
+    try {
+      setHandheld(window.matchMedia("(pointer: coarse)").matches);
+    } catch {
+      // No matchMedia, no camera button. Choosing a file still works.
+    }
+  }, []);
+  const cameraRef = useRef(null);
+
+  function onCapture(event) {
+    const picked = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (picked.length) onDrop(picked, []);
+  }
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     onDrop,
@@ -232,12 +252,31 @@ export function DemoUploader({ initialDemo }) {
                     <h3 className="text-xl font-semibold text-white">
                       {isDragActive
                         ? `Drop your ${docLabel} here`
-                        : `Drag & drop ${docType === "receipt" ? "a receipt" : "an invoice"}`}
+                        : handheld
+                          ? `Photograph ${docType === "receipt" ? "a receipt" : "an invoice"}`
+                          : `Drag & drop ${docType === "receipt" ? "a receipt" : "an invoice"}`}
                     </h3>
                     <p className="mt-2 text-sm text-slate-400">PDF, JPG or PNG · up to 10MB</p>
-                    <Button onClick={open} variant="secondary" className="mt-6">
-                      Choose a file
-                    </Button>
+                    <div className="mt-6 flex w-full max-w-xs flex-col gap-2 sm:w-auto sm:max-w-none sm:flex-row sm:justify-center">
+                      {handheld && (
+                        <Button onClick={() => cameraRef.current?.click()}>
+                          <Camera size={16} /> Take a photo
+                        </Button>
+                      )}
+                      <Button onClick={open} variant="secondary">
+                        Choose a file
+                      </Button>
+                    </div>
+                    <input
+                      ref={cameraRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={onCapture}
+                      className="hidden"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                    />
                     <p className="mt-5 text-xs text-slate-500">
                       Your file is used for this extraction and deleted within 24 hours.
                     </p>

@@ -18,10 +18,12 @@ export default function About() {
         </h1>
         {/* Answer-first paragraph (AEO) */}
         <p className="mt-6 text-lg leading-relaxed text-slate-200">
-          InvoiceParsed is an AI-powered invoice data extraction tool built to end
-          manual invoice data entry for freelancers and small businesses. We turn
-          invoice PDFs and images into clean, structured data — vendor, line items,
-          tax and totals — in seconds.
+          InvoiceParsed is an AI-powered accounts payable platform. We turn
+          invoice PDFs and images into clean, structured data — vendor, line
+          items, tax and totals — in seconds, and then run the work that
+          follows: checking each invoice against the order you raised and the
+          delivery you received, routing it to whoever has to authorize it, and
+          tracking what you paid until your records and your bank agree.
         </p>
 
         <div className="mt-8 space-y-5 text-base leading-relaxed text-slate-300">
@@ -37,16 +39,21 @@ export default function About() {
             layouts, so extraction works across formats and even on scans and
             photos. Every field comes back with a confidence score, and you can
             export to JSON or CSV or push data through our REST API and webhooks.
-            From there, Pro plans carry the document through the rest of the job:
-            supplier records, purchase orders with approval, and automatic
-            matching that checks each invoice against what you agreed to buy
-            before anyone pays it.
+            From there, Pro plans carry the document through the rest of the
+            job: supplier records, purchase orders with approval, goods receipts,
+            three-way matching against the order and the delivery, approval
+            workflows, payment tracking and bank reconciliation. We never move
+            money ourselves — we tell you what is owed, what authorized it, and
+            what has already been paid.
           </p>
           <h2 className="text-xl font-semibold text-white">Who it's for</h2>
           <p>
             From solo freelancers logging client invoices to finance teams
-            processing supplier invoices at volume, InvoiceParsed scales from a free
-            plan to high-volume Business usage.
+            running a full payables cycle at volume, InvoiceParsed scales from a
+            free plan to high-volume Business usage. We build for growing
+            businesses — particularly in Nigeria and across Africa — where the
+            controls large enterprises buy expensive software for are needed
+            just as badly and almost never affordable.
           </p>
         </div>
 

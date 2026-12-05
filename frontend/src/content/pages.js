@@ -4,22 +4,28 @@
 
 export const PAGE_META = {
   "/": {
-    title: "AI invoice, receipt & statement extraction",
+    title: "AI invoice extraction & accounts payable",
     description:
-      "AI parser for invoices, receipts & bank statements — no templates. Turn a PDF or image into clean CSV/JSON in seconds, then match invoices against purchase orders before you pay. Free plan, paid from $19/mo.",
+      "AI accounts payable: extract invoices, receipts & bank statements with no templates, then match each invoice to its purchase order and delivery, route it for approval, and track payment against your bank. Free plan, paid from $19/mo.",
     schema: ["software", "faq"],
   },
   "/pricing": {
     title: "Pricing — InvoiceParsed",
     titleRaw: true,
     description:
-      "Pricing for invoice, receipt and bank statement extraction. Start free with 5 documents/month, then scale to Starter, Pro and Business — Pro adds suppliers, purchase orders, invoice-to-PO matching and API access.",
+      "Pricing for invoice, receipt and bank statement extraction. Start free with 5 documents/month, then scale to Starter, Pro and Business — Pro adds the full accounts-payable cycle: suppliers, purchase orders, deliveries, three-way matching, approval workflows, payment tracking, bank reconciliation and API access.",
     schema: ["faq"],
+  },
+  "/accounts-payable": {
+    title: "Accounts payable software for growing businesses",
+    description:
+      "AI accounts payable: supplier records, purchase orders, goods receipts, three-way invoice matching, approval workflows, VAT checks, withholding tax, payment tracking and bank reconciliation — on top of AI invoice extraction. Flags price rises, over-invoicing and short deliveries before you pay. Never moves your money.",
+    schema: [],
   },
   "/about": {
     title: "About InvoiceParsed",
     description:
-      "InvoiceParsed helps freelancers and small businesses eliminate manual data entry from invoices, receipts and bank statements with fast, accurate AI extraction — and on Pro, run purchase orders and invoice matching. Learn about our mission.",
+      "InvoiceParsed helps freelancers and growing businesses eliminate manual data entry from invoices, receipts and bank statements with fast, accurate AI extraction — and on Pro, run the whole accounts-payable cycle: purchase orders, deliveries, three-way matching, approvals, tax and payments. Learn about our mission.",
     schema: [],
   },
   "/faq": {

@@ -375,9 +375,34 @@ function InvoiceRow({ row, expanded, onToggle, onChanged, canWrite }) {
           </div>
           <div className="text-xs text-slate-500">
             of {formatMoney(row.total, row.currency)}
+            {/* Named here because otherwise the outstanding figure looks
+                wrong: an invoice with tax withheld is settled below its
+                total, and somebody checking the arithmetic needs to see
+                where the difference went. */}
+            {Number(row.withheldAmount ?? 0) > 0 && (
+              <span className="ml-1 text-brand-300/80">
+                · {formatMoney(row.withheldAmount, row.currency)} withheld
+              </span>
+            )}
           </div>
         </div>
-        <StateBadge state={row.state} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* An invoice being paid without authorization is the thing this
+              column exists to make visible. Approved is left unmarked: the
+              absence of a warning is the normal case, and badging it too
+              would bury the two that matter. */}
+          {row.approvalState === "pending" && (
+            <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-200">
+              Awaiting approval
+            </span>
+          )}
+          {row.approvalState === "rejected" && (
+            <span className="inline-flex items-center rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-xs font-medium text-rose-200">
+              Rejected
+            </span>
+          )}
+          <StateBadge state={row.state} />
+        </div>
       </button>
 
       {expanded && (

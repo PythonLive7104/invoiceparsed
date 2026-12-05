@@ -136,7 +136,7 @@ def test_the_error_names_the_plan_that_includes_it(app, client, free):
     body = response.get_json()
     assert "Pro" in body["error"]
     assert body["plan"] == "free"
-    assert "Suppliers, purchase orders and invoice matching" in body["error"]
+    assert "Accounts payable" in body["error"]
 
 
 def test_the_starter_plan_is_refused_too(app, client, starter):
@@ -443,19 +443,35 @@ def test_the_frontend_plan_table_agrees_with_this_one():
 
 
 def test_the_payables_feature_label_is_what_customers_are_shown():
-    """The paywall message and the pricing page should name the same thing."""
+    """The paywall message and the marketing surface name the same thing.
+
+    The label used to spell out "suppliers, purchase orders and invoice
+    matching", which read as the whole of the module and is now a third of
+    it - deliveries, approval workflows, payment tracking and bank
+    reconciliation sit behind the same capability. So the paywall names the
+    module, and this test holds the pricing card to promising the parts, in
+    the words the upgrade prompt sends people to look for.
+    """
     import pathlib
 
     from plans import PAYABLES_FEATURE
 
-    assert PAYABLES_FEATURE == "Suppliers, purchase orders and invoice matching"
-    path = (
-        pathlib.Path(__file__).resolve().parents[2]
-        / "frontend" / "src" / "lib" / "plans.js"
-    )
-    if not path.exists():
+    assert PAYABLES_FEATURE == "Accounts payable"
+    root = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src"
+    if not root.exists():
         pytest.skip("frontend tree not present")
-    # "&" on the pricing card, "and" in prose; the words that matter match.
-    assert "Suppliers, purchase orders & invoice matching" in path.read_text(
-        encoding="utf-8"
-    )
+
+    plans_js = root / "lib" / "plans.js"
+    for promise in (
+        "Suppliers, purchase orders & deliveries",
+        "Three-way invoice matching",
+        "Approval workflows, roles & delegation",
+        "Payables ledger & bank reconciliation",
+    ):
+        assert promise in plans_js.read_text(encoding="utf-8"), promise
+
+    # And the phrase the paywall uses is a page a visitor can actually open,
+    # not jargon that appears nowhere else in the product.
+    assert "Accounts payable" in (
+        root / "components" / "marketing" / "MarketingNav.jsx"
+    ).read_text(encoding="utf-8")

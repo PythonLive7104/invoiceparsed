@@ -208,6 +208,13 @@ class Extraction(db.Model):
     # printed on the document. 4 places leaves headroom for currencies with
     # more than 2 minor units. See money.py.
     total = db.Column(db.Numeric(18, 4), nullable=True)
+    # The VAT-exclusive value and the tax on top of it, denormalized out of the
+    # payload (P4.1). They were readable only by parsing the stored JSON, which
+    # meant "how much tax did we pay last quarter" could not be answered in SQL
+    # at all - and the brief is explicit that reporting figures are computed in
+    # SQL, never by a model. Nullable because plenty of documents print neither.
+    subtotal = db.Column(db.Numeric(18, 4), nullable=True)
+    tax_total = db.Column(db.Numeric(18, 4), nullable=True)
 
     # Full structured payload (the invoice JSON) stored as text
     data = db.Column(db.Text, nullable=False)
@@ -243,6 +250,72 @@ class Extraction(db.Model):
     disputed_at = db.Column(db.DateTime, nullable=True)
     disputed_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
     dispute_reason = db.Column(db.String(500), nullable=True)
+
+    # ── Spend category (P1.9) ───────────────────────────────────────────
+    # What kind of spend this is. Free text rather than an enumeration,
+    # because every business cuts its own chart of accounts and a fixed list
+    # would be wrong for all of them.
+    #
+    # Load-bearing beyond reporting: an approval rule can route on category
+    # (P2.5) and a withholding rule can match on it (P2.9), which is exactly
+    # why `category_source` exists. A category a keyword guessed at and a
+    # category a person chose must never look the same to somebody deciding
+    # whether to trust the routing it caused.
+    category = db.Column(db.String(120), nullable=True, index=True)
+    # order | manual | rule. NULL alongside a NULL category means nothing has
+    # tried yet; a NULL category with a source set cannot happen.
+    category_source = db.Column(db.String(20), nullable=True)
+    category_rule_id = db.Column(
+        db.String, db.ForeignKey("category_rules.id"), nullable=True
+    )
+
+    # ── Tax withheld at source (P2.9) ───────────────────────────────────
+    # Withholding tax is deducted by the BUYER: the supplier is paid the
+    # invoice total less this amount, and the difference is remitted to the
+    # revenue authority. That makes it unlike every other figure here - it is
+    # our decision, not something printed on the supplier's document - which
+    # is why it lives in its own columns rather than in the extracted payload.
+    #
+    # It is load-bearing for payment state. An invoice with 5% withheld is
+    # fully settled once 95% has been paid, and without these columns the
+    # product would show it as permanently part-paid and keep chasing a
+    # balance the supplier is never owed.
+    withholding_amount = db.Column(
+        db.Numeric(18, 4), nullable=False, default=0, server_default="0"
+    )
+    # The rate applied, kept alongside the amount rather than recomputed from
+    # it: rules change, and this invoice was withheld at the rate in force
+    # when somebody decided it.
+    withholding_rate = db.Column(db.Numeric(9, 4), nullable=True)
+    withholding_rule_id = db.Column(
+        db.String, db.ForeignKey("tax_rules.id"), nullable=True
+    )
+    withholding_applied_at = db.Column(db.DateTime, nullable=True)
+    withholding_applied_by_user_id = db.Column(
+        db.String, db.ForeignKey("users.id"), nullable=True
+    )
+    # Remitting is a separate obligation to a separate party, so it is tracked
+    # separately. Deducting the tax discharges the supplier's debt; it does
+    # NOT discharge ours to the revenue authority, and conflating the two is
+    # how a business discovers an unremitted liability during an audit.
+    withholding_remitted_at = db.Column(db.DateTime, nullable=True, index=True)
+    withholding_remittance_reference = db.Column(db.String(200), nullable=True)
+    withholding_remitted_by_user_id = db.Column(
+        db.String, db.ForeignKey("users.id"), nullable=True
+    )
+
+    # ── Approval (P2.5b) ────────────────────────────────────────────────
+    # Where this invoice stands with whoever has to authorize paying it.
+    # A cache of the live ApprovalRequest, in the same spirit as
+    # payment_state: the request is the truth, and this column exists so a
+    # list can answer "what is waiting on approval" in SQL rather than
+    # loading every invoice and its chain.
+    #
+    # NULL means nobody has submitted it. That is deliberately distinct from
+    # "approved": an invoice nobody looked at and an invoice somebody signed
+    # must never look the same in a list of things that may be paid.
+    # pending | approved | rejected | cancelled
+    approval_state = db.Column(db.String(20), nullable=True, index=True)
 
     # ── Background job (F4) ─────────────────────────────────────────────
     # Which queued job owns this row, and when it was handed over. The row is
@@ -292,6 +365,7 @@ class Extraction(db.Model):
             "duplicateCount": duplicate_count,
             "amountPaid": as_json(self.amount_paid),
             "paymentState": self.payment_state,
+            "approvalState": self.approval_state,
             "dueDate": self.due_date,
             "reviewed": self.reviewed_at is not None,
             "reviewedAt": (
@@ -466,6 +540,20 @@ class Supplier(db.Model):
     currency = db.Column(db.String(3), nullable=True)       # ISO 4217
     notes = db.Column(db.Text, nullable=True)
 
+    # Tax treatment (P2.9). Withholding rates differ by the kind of entity you
+    # are paying - in Nigeria a company and an individual are withheld at
+    # different rates for the same service - so the rate cannot be derived
+    # from the invoice alone. NULL means nobody has said, and a rule that
+    # cares about the distinction will not match rather than guess.
+    tax_entity_type = db.Column(db.String(20), nullable=True)   # company|individual
+    # Some suppliers hold an exemption. Recording it here means the deduction
+    # is never suggested for them, rather than relying on whoever is paying to
+    # remember.
+    withholding_exempt = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+    )
+    withholding_exempt_note = db.Column(db.String(300), nullable=True)
+
     # active | archived. Archived rather than deleted: a supplier with invoices
     # against it cannot be removed without orphaning financial history.
     status = db.Column(db.String(20), nullable=False, default="active", index=True)
@@ -488,6 +576,9 @@ class Supplier(db.Model):
             "currency": self.currency,
             "notes": self.notes,
             "status": self.status,
+            "taxEntityType": self.tax_entity_type,
+            "withholdingExempt": bool(self.withholding_exempt),
+            "withholdingExemptNote": self.withholding_exempt_note,
             "createdAt": self.created_at.isoformat() + "Z" if self.created_at else None,
         }
         if include_bank:
@@ -2184,3 +2275,913 @@ class Webhook(db.Model):
         if include_secret:
             data["secret"] = self.secret
         return data
+
+
+class TaxSettings(db.Model):
+    """Per-organization tax configuration. One row, created on first read.
+
+    The brief asks for configurable tax rules with Nigerian VAT and
+    withholding tax as the worked example, and "configurable" is the load
+    bearing word. Rates here change by statute, by state and by the kind of
+    transaction, and they changed in Nigeria while this product was being
+    built. Hardcoding a rate would make the software wrong on a date nobody
+    chose, in a way that only shows up as an underpaid supplier or an
+    underpaid revenue authority.
+
+    So the defaults below are a starting point an administrator confirms, not
+    a claim about what the law requires. Nothing in the product treats them
+    as authoritative: VAT is only ever CHECKED against what the supplier
+    charged, never recalculated, and withholding is only ever SUGGESTED.
+    """
+    __tablename__ = "tax_settings"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"),
+        nullable=False, unique=True, index=True,
+    )
+
+    # The VAT rate this organization expects on its purchase invoices, as a
+    # percentage. NULL means "do not check", which is the right default: an
+    # organization buying across borders sees several rates and a wrong
+    # expectation produces a finding on every invoice.
+    #
+    # 7.5 is Nigeria's headline rate at the time of writing and is offered as
+    # the suggestion in the UI rather than as the default here, because a
+    # default rate would quietly make this a Nigerian-only product.
+    expected_vat_rate = db.Column(db.Numeric(9, 4), nullable=True)
+    vat_registered = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+    )
+    tax_identification_number = db.Column(db.String(60), nullable=True)
+
+    # Withholding is off until somebody turns it on. Deducting tax from a
+    # supplier who should not have had it deducted is worse than not
+    # suggesting it, and most organizations outside the regimes that require
+    # it should never see this feature at all.
+    withholding_enabled = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+    )
+
+    # Whether the withholding base includes VAT. It should not: withholding is
+    # calculated on the VAT-exclusive value of the supply, because VAT is the
+    # revenue authority's money passing through the supplier rather than the
+    # supplier's income. Configurable because jurisdictions differ and
+    # because being wrong about it is a real cost either way.
+    withholding_on_gross = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+    )
+
+    # The day of the following month by which withheld tax must be remitted
+    # (the 21st, in Nigeria). Used to age the remittance list, which is the
+    # only thing standing between a business and an unremitted liability it
+    # has already deducted from somebody.
+    remittance_day_of_month = db.Column(
+        db.Integer, nullable=False, default=21, server_default="21"
+    )
+
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+    updated_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+
+    def public(self) -> dict:
+        return {
+            "expectedVatRate": as_json(self.expected_vat_rate),
+            "vatRegistered": bool(self.vat_registered),
+            "taxIdentificationNumber": self.tax_identification_number,
+            "withholdingEnabled": bool(self.withholding_enabled),
+            "withholdingOnGross": bool(self.withholding_on_gross),
+            "remittanceDayOfMonth": int(self.remittance_day_of_month or 21),
+            "updatedAt": (
+                self.updated_at.isoformat() + "Z" if self.updated_at else None
+            ),
+        }
+
+
+class TaxRule(db.Model):
+    """One withholding rate, and the circumstances it applies to.
+
+    Deliberately shaped like `ApprovalRule`: the highest-priority active rule
+    whose conditions all match wins, and only that one. Several rules
+    "partly" applying and being combined is how you get a deduction nobody
+    can explain, and an unexplainable deduction is one the supplier disputes.
+
+    A rule is deactivated rather than deleted, because invoices point at the
+    rule they were withheld under and an audit asks why.
+    """
+    __tablename__ = "tax_rules"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=False, index=True
+    )
+
+    name = db.Column(db.String(120), nullable=False)
+    # Percentage, not a fraction: 5 means 5%. Stored as written on the
+    # statute rather than as 0.05, so what is in the database is what an
+    # administrator typed and what an auditor expects to see.
+    rate = db.Column(db.Numeric(9, 4), nullable=False)
+
+    # Conditions. NULL on any of these means "applies regardless", so a rule
+    # with every condition NULL is the organization's catch-all.
+    category = db.Column(db.String(120), nullable=True)
+    supplier_type = db.Column(db.String(20), nullable=True)   # company|individual
+    supplier_id = db.Column(
+        db.String, db.ForeignKey("suppliers.id"), nullable=True, index=True
+    )
+    # Below this value, nothing is withheld. Several regimes exempt small
+    # transactions, and without a floor the product suggests deducting
+    # fifteen kobo from a taxi receipt.
+    minimum_amount = db.Column(db.Numeric(18, 4), nullable=True)
+
+    priority = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    active = db.Column(
+        db.Boolean, nullable=False, default=True, server_default=db.text("1")
+    )
+    note = db.Column(db.String(300), nullable=True)
+
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    def public(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "rate": as_json(self.rate),
+            "category": self.category,
+            "supplierType": self.supplier_type,
+            "supplierId": self.supplier_id,
+            "minimumAmount": as_json(self.minimum_amount),
+            "priority": int(self.priority or 0),
+            "active": bool(self.active),
+            "note": self.note,
+            "createdAt": (
+                self.created_at.isoformat() + "Z" if self.created_at else None
+            ),
+        }
+
+
+class SupplierBankChange(db.Model):
+    """One change to one of a supplier's payment fields, by a person.
+
+    The point of the row is that somebody is told. Invoice-redirection fraud
+    does not need a breach - an email asking accounts to "update our bank
+    details" is the whole attack, and it works because nobody is told the
+    details changed.
+
+    **Masked values only.** `old_masked` and `new_masked` hold what
+    `bank_alerts.mask` produced, never the detail itself. A table holding
+    every account number a supplier has ever had would be a second copy of
+    the most valuable data in the product, in a table nobody put a permission
+    on. The last four characters are enough for a human to say "that is not
+    the account we have always paid" and useless to anybody else.
+
+    Acknowledged rather than dismissed, with a name against it: a dismiss
+    button nobody signs is how a control becomes a habit.
+    """
+    __tablename__ = "supplier_bank_changes"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=False, index=True
+    )
+    supplier_id = db.Column(
+        db.String, db.ForeignKey("suppliers.id"), nullable=False, index=True
+    )
+
+    # Nullable: a change made by something other than a person - a future
+    # import, a data fix - is still a change somebody should see, and
+    # attributing it to a user who did not do it would be worse than saying
+    # nobody.
+    changed_by_user_id = db.Column(
+        db.String, db.ForeignKey("users.id"), nullable=True
+    )
+    changed_at = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
+
+    field = db.Column(db.String(40), nullable=False)
+    old_masked = db.Column(db.String(60), nullable=True)
+    new_masked = db.Column(db.String(60), nullable=True)
+
+    # user | document. A scanned invoice can never CHANGE payment details -
+    # suppliers._fill_blanks refuses - but it can fill them the first time a
+    # supplier record has none, and that is the case where nobody chose the
+    # account the money will go to. Marked as such because "a person decided
+    # this" and "a PDF decided this" deserve different reactions.
+    source = db.Column(
+        db.String(20), nullable=False, default="user", server_default="user"
+    )
+
+    # Whether the email went out. NULL means it did not, which is deliberately
+    # distinct from "no alert was needed": a change recorded without a
+    # notification is the case somebody has to find out about later.
+    notified_at = db.Column(db.DateTime, nullable=True)
+    notified_count = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+
+    acknowledged_at = db.Column(db.DateTime, nullable=True, index=True)
+    acknowledged_by_user_id = db.Column(
+        db.String, db.ForeignKey("users.id"), nullable=True
+    )
+
+    def public(self, *, changed_by=None, acknowledged_by=None) -> dict:
+        return {
+            "id": self.id,
+            "supplierId": self.supplier_id,
+            "field": self.field,
+            "oldMasked": self.old_masked,
+            "newMasked": self.new_masked,
+            "source": self.source,
+            "changedAt": (
+                self.changed_at.isoformat() + "Z" if self.changed_at else None
+            ),
+            "changedBy": changed_by,
+            "notified": self.notified_at is not None,
+            "notifiedCount": int(self.notified_count or 0),
+            "acknowledgedAt": (
+                self.acknowledged_at.isoformat() + "Z"
+                if self.acknowledged_at else None
+            ),
+            "acknowledgedBy": acknowledged_by,
+        }
+
+
+class AnomalyReview(db.Model):
+    """Somebody looked at a flagged anomaly and said why it is acceptable.
+
+    The only thing P4.4 stores. Findings themselves are recomputed on every
+    read, in the same spirit as `po_matching`'s: an anomaly is a statement
+    about the data as it is now, and a stored one would go on asserting
+    something that had stopped being true. A review is the opposite - a human
+    act, at a point in time, which recomputing would simply lose.
+
+    Unique per (organization, code, subject), so reviewing the same finding
+    twice is harmless rather than a second row saying the same thing.
+
+    The note is NOT NULL on purpose. "Reviewed by somebody, no reason given"
+    carries the same information as nobody having looked.
+    """
+    __tablename__ = "anomaly_reviews"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "organization_id", "code", "subject_id",
+            name="uq_anomaly_review_subject",
+        ),
+    )
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=False, index=True
+    )
+
+    # The rule that fired, and what it fired about. Deliberately NOT a foreign
+    # key: a finding's subject is an extraction today and may be a supplier or
+    # a bank-detail change tomorrow, and a constraint per possible subject
+    # type would make adding a rule a migration.
+    code = db.Column(db.String(60), nullable=False)
+    subject_id = db.Column(db.String, nullable=False, index=True)
+
+    note = db.Column(db.String(500), nullable=False)
+    reviewed_by_user_id = db.Column(
+        db.String, db.ForeignKey("users.id"), nullable=True
+    )
+    reviewed_at = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
+
+    def public(self, *, reviewed_by=None) -> dict:
+        return {
+            "code": self.code,
+            "subjectId": self.subject_id,
+            "note": self.note,
+            "reviewedBy": reviewed_by,
+            "reviewedAt": (
+                self.reviewed_at.isoformat() + "Z" if self.reviewed_at else None
+            ),
+        }
+
+
+class CategoryRule(db.Model):
+    """One mapping from something on a document to a spend category. (P1.9)
+
+    Rules before models, deliberately. A per-organization table of keyword and
+    supplier mappings ("MTN" to Telecoms, anything from this haulier to
+    Logistics) covers most of what a business actually buys, and - unlike a
+    model's guess - it can be read, corrected and explained. That matters more
+    here than it looks: the category drives approval routing (P2.5) and
+    withholding rules (P2.9), so a mis-categorized invoice is not a cosmetic
+    problem, it is an invoice sent to the wrong approver or deducted at the
+    wrong rate.
+
+    Shaped like `ApprovalRule` and `TaxRule` before it: the highest-priority
+    active rule whose conditions match wins, and only that one.
+
+    Deactivated rather than deleted, because invoices point at the rule that
+    categorized them and somebody will ask why.
+    """
+    __tablename__ = "category_rules"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=False, index=True
+    )
+
+    category = db.Column(db.String(120), nullable=False)
+
+    # Conditions. A rule needs at least one (enforced in the route, not here,
+    # so the error can name the field) - a rule with neither would categorize
+    # every invoice in the organization.
+    supplier_id = db.Column(
+        db.String, db.ForeignKey("suppliers.id"), nullable=True, index=True
+    )
+    # Matched case-insensitively against the vendor name and the line-item
+    # descriptions. Stored as typed so an administrator sees their own words
+    # back, and lowercased at comparison time.
+    keyword = db.Column(db.String(120), nullable=True)
+
+    priority = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    active = db.Column(
+        db.Boolean, nullable=False, default=True, server_default=db.text("1")
+    )
+
+    # How often this rule has fired. Not a statistic for its own sake: a rule
+    # that has never matched anything is usually a typo, and a rule matching
+    # everything is usually too broad.
+    match_count = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    def public(self) -> dict:
+        return {
+            "id": self.id,
+            "category": self.category,
+            "supplierId": self.supplier_id,
+            "keyword": self.keyword,
+            "priority": int(self.priority or 0),
+            "active": bool(self.active),
+            "matchCount": int(self.match_count or 0),
+            "createdAt": (
+                self.created_at.isoformat() + "Z" if self.created_at else None
+            ),
+        }
+
+
+class EmailIntakeSettings(db.Model):
+    """A per-organization address that suppliers can email invoices to. (P2.8)
+
+    The address is the security boundary, so it is built from a random token
+    rather than from anything guessable: an organization called Acme must not
+    be reachable at `acme@in...`, because then anybody who knows the company
+    exists knows where to push documents into its books.
+
+    A sender allow-list sits behind the address, and both matter. The token
+    stops casual discovery; the allow-list means that leaking the address -
+    which will happen, because it gets forwarded, put in email signatures and
+    pasted into supplier portals - costs a quarantined message rather than an
+    arbitrary upload endpoint.
+    """
+    __tablename__ = "email_intake_settings"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"),
+        nullable=False, unique=True, index=True,
+    )
+
+    # The local part of the address, without the prefix or the domain. Unique
+    # across the installation: it is how an inbound message is routed to an
+    # organization at all.
+    token = db.Column(db.String(40), nullable=False, unique=True, index=True)
+
+    # Off until somebody turns it on. An address that accepts documents
+    # before anybody has decided who may send them is the thing this feature
+    # must not be.
+    enabled = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+    )
+
+    # Treat an address matching a supplier record's email as allowed without
+    # listing it separately. Convenient and defensible - those are businesses
+    # the organization already buys from - but it is a decision, so it is a
+    # setting rather than behaviour.
+    trust_known_suppliers = db.Column(
+        db.Boolean, nullable=False, default=True, server_default=db.text("1")
+    )
+
+    # What arrives from an unlisted sender: quarantine (default) or reject.
+    # Quarantine is right for most, because the first legitimate supplier to
+    # email you is always unlisted.
+    unknown_sender_action = db.Column(
+        db.String(20), nullable=False, default="quarantine",
+        server_default="quarantine",
+    )
+
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+    updated_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+
+    def public(self, *, address=None) -> dict:
+        return {
+            "address": address,
+            "enabled": bool(self.enabled),
+            "trustKnownSuppliers": bool(self.trust_known_suppliers),
+            "unknownSenderAction": self.unknown_sender_action,
+            "updatedAt": (
+                self.updated_at.isoformat() + "Z" if self.updated_at else None
+            ),
+        }
+
+
+class EmailSender(db.Model):
+    """One address or domain allowed (or refused) to email in. (P2.8)
+
+    A domain entry is stored as "@example.com" so the two kinds live in one
+    table and one lookup, rather than two columns where every query has to
+    remember both.
+    """
+    __tablename__ = "email_senders"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "organization_id", "pattern", name="uq_email_sender_pattern"
+        ),
+    )
+
+    ALLOWED = "allowed"
+    BLOCKED = "blocked"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=False, index=True
+    )
+    # Lowercased on write: email local parts are technically case-sensitive
+    # and nobody on earth relies on that, while a case-sensitive allow-list
+    # would quarantine the same supplier twice.
+    pattern = db.Column(db.String(254), nullable=False)
+    kind = db.Column(
+        db.String(10), nullable=False, default=ALLOWED, server_default=ALLOWED
+    )
+    note = db.Column(db.String(300), nullable=True)
+
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+
+    def public(self, *, added_by=None) -> dict:
+        return {
+            "id": self.id,
+            "pattern": self.pattern,
+            "kind": self.kind,
+            "note": self.note,
+            "addedBy": added_by,
+            "createdAt": (
+                self.created_at.isoformat() + "Z" if self.created_at else None
+            ),
+        }
+
+
+class InboundEmail(db.Model):
+    """One message that arrived at an intake address. (P2.8)
+
+    Every message gets a row, including the ones that were refused. A rejected
+    message that leaves no trace is indistinguishable from a message that
+    never arrived, and "we emailed it to you" is the single most common thing
+    a supplier says.
+
+    `provider_message_id` is unique, which is what makes a provider's retry
+    harmless: webhook deliveries are at-least-once, and a second delivery of
+    the same message must not create a second set of invoices.
+    """
+    __tablename__ = "inbound_emails"
+
+    PROCESSED = "processed"
+    QUARANTINED = "quarantined"
+    REJECTED = "rejected"
+    EMPTY = "no_attachments"
+    STATUSES = (PROCESSED, QUARANTINED, REJECTED, EMPTY)
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    # Nullable: a message to an address that routes nowhere is still worth
+    # recording, and it belongs to no organization by definition.
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=True, index=True
+    )
+    provider_message_id = db.Column(
+        db.String(200), nullable=False, unique=True, index=True
+    )
+
+    from_address = db.Column(db.String(254), nullable=True, index=True)
+    to_address = db.Column(db.String(254), nullable=True)
+    subject = db.Column(db.String(500), nullable=True)
+    received_at = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
+
+    status = db.Column(db.String(20), nullable=False, index=True)
+    # Why, in words, for the screen somebody looks at when a supplier says
+    # they sent it.
+    reason = db.Column(db.String(300), nullable=True)
+
+    attachment_count = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+    accepted_count = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+    # Attachment names, newline-joined. Not a relation: they are evidence for
+    # one screen, never queried on their own.
+    attachment_names = db.Column(db.Text, nullable=True)
+    # The extractions this message produced, newline-joined. Recorded rather
+    # than reconstructed: matching extractions back to a message by filename
+    # and a timestamp window looked cheap and was wrong, because the
+    # extractions are created a few microseconds BEFORE the row that describes
+    # them. A stored id cannot be off by a clock.
+    extraction_ids = db.Column(db.Text, nullable=True)
+
+    released_at = db.Column(db.DateTime, nullable=True)
+    released_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+
+    def public(self, *, released_by=None, extractions=None) -> dict:
+        return {
+            "id": self.id,
+            "from": self.from_address,
+            "subject": self.subject,
+            "receivedAt": (
+                self.received_at.isoformat() + "Z" if self.received_at else None
+            ),
+            "status": self.status,
+            "reason": self.reason,
+            "attachmentCount": int(self.attachment_count or 0),
+            "acceptedCount": int(self.accepted_count or 0),
+            "attachments": (
+                [n for n in (self.attachment_names or "").split("\n") if n]
+            ),
+            "released": self.released_at is not None,
+            "releasedBy": released_by,
+            "extractions": extractions or [],
+        }
+
+
+class ValidationSettings(db.Model):
+    """Per-organization validation rules. (P1.2)
+
+    `validate_invoice` has always taken a `required_fields` argument; what was
+    missing was anywhere for an organization to say what theirs are. This is
+    that place.
+
+    Required fields are stored as a comma-joined list rather than a row per
+    field. There are seven possible values, the whole set is read and written
+    together on one screen, and a join table would be three times the code for
+    a list that never needs querying by member.
+
+    **Validation never mutates extracted figures**, and nothing here changes
+    that: these settings decide what gets reported, not what gets written.
+    """
+    __tablename__ = "validation_settings"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"),
+        nullable=False, unique=True, index=True,
+    )
+
+    # NULL means "use the defaults", which is deliberately distinct from the
+    # empty string. An organization that deliberately requires nothing has
+    # made a choice, and overwriting it with the defaults on the next read
+    # would undo that choice silently.
+    required_fields = db.Column(db.String(300), nullable=True)
+
+    # Confidence at or below which a field routes the document to review.
+    # Configurable because the right threshold depends on what the documents
+    # look like: a business receiving clean digital PDFs can afford to be
+    # strict, one photographing carbon copies cannot.
+    low_confidence_threshold = db.Column(db.Numeric(4, 3), nullable=True)
+
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+    updated_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+
+    def public(self, *, defaults=None, options=None) -> dict:
+        return {
+            # The effective list, so a client never has to know the defaults
+            # to render the screen correctly.
+            "requiredFields": (
+                [f for f in (self.required_fields or "").split(",") if f]
+                if self.required_fields is not None
+                else list(defaults or [])
+            ),
+            "usingDefaults": self.required_fields is None,
+            "defaults": list(defaults or []),
+            "options": list(options or []),
+            "lowConfidenceThreshold": as_json(self.low_confidence_threshold),
+            "updatedAt": (
+                self.updated_at.isoformat() + "Z" if self.updated_at else None
+            ),
+        }
+
+
+class AssistantQuery(db.Model):
+    """One thing somebody asked the financial assistant, or ran directly. (P4.5)
+
+    The audit trail for a feature that answers questions about money. Records
+    who asked, what, which operation ran with which parameters, and what came
+    of it - but NOT the result. Results are re-derivable from the records, may
+    be sensitive, and a log that duplicated them would be a second, ungoverned
+    copy of the figures.
+
+    `narrative_rejected` is kept because it is the feature's own health
+    metric: how often the model's wording failed the check that every number
+    in it must already be in the result. A high rate means the prompt needs
+    work or the model is being asked to do arithmetic it should not.
+    """
+    __tablename__ = "assistant_queries"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=False, index=True
+    )
+    user_id = db.Column(
+        db.String, db.ForeignKey("users.id"), nullable=True, index=True
+    )
+
+    # ask = free text through the model (counts against the daily cap);
+    # run = a catalogue operation run directly, no model involved.
+    source = db.Column(db.String(10), nullable=False, index=True)
+    question = db.Column(db.String(500), nullable=True)
+
+    operation = db.Column(db.String(60), nullable=True, index=True)
+    # The VALIDATED parameters, as JSON - what actually ran, not what the model
+    # proposed.
+    params = db.Column(db.Text, nullable=True)
+
+    # answered | clarify | unsupported | refused | invalid | unavailable | error
+    outcome = db.Column(db.String(20), nullable=False, index=True)
+    narrated = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.text("0")
+    )
+    narrative_rejected = db.Column(db.String(40), nullable=True)
+    row_count = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+
+    created_at = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
+
+    def public(self, *, user=None) -> dict:
+        return {
+            "id": self.id,
+            "user": user,
+            "source": self.source,
+            "question": self.question,
+            "operation": self.operation,
+            "outcome": self.outcome,
+            "narrated": bool(self.narrated),
+            "narrativeRejected": self.narrative_rejected,
+            "rowCount": int(self.row_count or 0),
+            "createdAt": (
+                self.created_at.isoformat() + "Z" if self.created_at else None
+            ),
+        }
+
+
+class AccountingSettings(db.Model):
+    """How an organization's invoices map onto its accounting software. (P5.1)
+
+    Bills need an expense account on every line, and the names differ for every
+    business - "Telecoms" in one chart of accounts is "6210 Communications" in
+    another - so there is no sensible default to ship. `default_account` is
+    therefore NULL until somebody sets it, and exporting bills is refused until
+    they do, rather than inventing an account the import will reject.
+    """
+    __tablename__ = "accounting_settings"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"),
+        nullable=False, unique=True, index=True,
+    )
+
+    default_account = db.Column(db.String(120), nullable=True)
+    # The names of the tax codes in THEIR system, not ours. Chosen per line:
+    # `vat_code` where the line carries VAT, `zero_code` where it does not.
+    vat_code = db.Column(
+        db.String(60), nullable=False, default="VAT", server_default="VAT"
+    )
+    zero_code = db.Column(
+        db.String(60), nullable=False, default="No VAT", server_default="No VAT"
+    )
+
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+    updated_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+
+    def public(self) -> dict:
+        return {
+            "defaultAccount": self.default_account,
+            "vatCode": self.vat_code,
+            "zeroCode": self.zero_code,
+            "updatedAt": (
+                self.updated_at.isoformat() + "Z" if self.updated_at else None
+            ),
+        }
+
+
+class AccountingAccount(db.Model):
+    """One spend category mapped to the account it is booked against. (P5.1)
+
+    `category_key` is the category lowercased and trimmed, and is what is
+    unique: "Telecoms" and "telecoms " are one category and must not be two
+    mappings that quietly disagree.
+    """
+    __tablename__ = "accounting_accounts"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "organization_id", "category_key", name="uq_accounting_account_category"
+        ),
+    )
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=False, index=True
+    )
+    category = db.Column(db.String(120), nullable=False)
+    category_key = db.Column(db.String(120), nullable=False)
+    account = db.Column(db.String(120), nullable=False)
+
+    def public(self) -> dict:
+        return {"category": self.category, "account": self.account}
+
+
+class AccountingExport(db.Model):
+    """One file handed to an accountant or imported into accounting software.
+
+    (P5.1) The unit of tracking. A file somebody downloaded and lost is a file
+    whose invoices nobody knows the state of, so every export is a row, the
+    file itself is kept and can be downloaded again, and the batch has a life:
+
+        exported -> confirmed ("I imported it") | voided ("that import failed
+        or was undone", which hands its records back)
+
+    The sync problem is the same as with a live API - what did we send, what
+    did they accept, how do we avoid sending it twice - and is solved the same
+    way, with an idempotency guarantee that lives in the database and a
+    reconciliation step that compares what was sent with what arrived.
+    """
+    __tablename__ = "accounting_exports"
+
+    EXPORTED = "exported"
+    CONFIRMED = "confirmed"
+    VOIDED = "voided"
+    STATUSES = (EXPORTED, CONFIRMED, VOIDED)
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=False, index=True
+    )
+
+    kind = db.Column(db.String(20), nullable=False)        # bills|payments|vendors
+    format = db.Column(db.String(20), nullable=False)      # generic|quickbooks|xero|zoho
+    status = db.Column(
+        db.String(20), nullable=False, default=EXPORTED, index=True
+    )
+
+    record_count = db.Column(db.Integer, nullable=False, default=0)
+    # {"NGN": "1234.00", ...} as JSON text. Per currency, never summed across.
+    totals = db.Column(db.Text, nullable=True)
+
+    filename = db.Column(db.String(200), nullable=False)
+    file_sha256 = db.Column(db.String(64), nullable=False)
+    # The file itself, so "download it again" returns byte-for-byte what was
+    # exported rather than regenerating something that may now differ. Deferred:
+    # a list of batches must not load a megabyte of CSV per row.
+    content = db.deferred(db.Column(db.Text, nullable=False))
+
+    created_at = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
+    created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+
+    confirmed_at = db.Column(db.DateTime, nullable=True)
+    confirmed_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+
+    voided_at = db.Column(db.DateTime, nullable=True)
+    voided_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
+    void_reason = db.Column(db.String(300), nullable=True)
+
+    # Set by reconciliation: compared what was exported against what the
+    # accounting system reports having.
+    reconciled_at = db.Column(db.DateTime, nullable=True)
+    reconcile_summary = db.Column(db.Text, nullable=True)
+
+    def public(self, *, created_by=None, confirmed_by=None, voided_by=None) -> dict:
+        import json
+
+        try:
+            totals = json.loads(self.totals) if self.totals else {}
+        except ValueError:
+            totals = {}
+        try:
+            summary = (
+                json.loads(self.reconcile_summary) if self.reconcile_summary else None
+            )
+        except ValueError:
+            summary = None
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "format": self.format,
+            "status": self.status,
+            "recordCount": int(self.record_count or 0),
+            "totals": totals,
+            "filename": self.filename,
+            "createdAt": (
+                self.created_at.isoformat() + "Z" if self.created_at else None
+            ),
+            "createdBy": created_by,
+            "confirmedAt": (
+                self.confirmed_at.isoformat() + "Z" if self.confirmed_at else None
+            ),
+            "confirmedBy": confirmed_by,
+            "voidedAt": (
+                self.voided_at.isoformat() + "Z" if self.voided_at else None
+            ),
+            "voidedBy": voided_by,
+            "voidReason": self.void_reason,
+            "reconciledAt": (
+                self.reconciled_at.isoformat() + "Z" if self.reconciled_at else None
+            ),
+            "reconciliation": summary,
+        }
+
+
+class AccountingExportItem(db.Model):
+    """One record inside an export. (P5.1)
+
+    **`live_key` is the idempotency guarantee, and it lives in the database.**
+    It is `<record type>:<record id>` while the export that holds the record
+    stands, and NULL once that export is voided or the record is reported
+    missing. A unique index over it means a record can be in at most one live
+    export - so a double-click, a retry or two requests racing cannot put the
+    same invoice in two files. The second INSERT fails. There is no window
+    between "check whether it was exported" and "record that it was" because
+    there is no separate check to race.
+
+    Unique indexes treat NULLs as distinct on both SQLite and PostgreSQL, so
+    any number of voided items may share the NULL.
+    """
+    __tablename__ = "accounting_export_items"
+    __table_args__ = (
+        db.Index("ix_accounting_item_record", "record_type", "record_id"),
+    )
+
+    EXPORTED = "exported"
+    CONFIRMED = "confirmed"
+    MISSING = "missing"
+
+    id = db.Column(db.String, primary_key=True, default=_uuid)
+    export_id = db.Column(
+        db.String, db.ForeignKey("accounting_exports.id"), nullable=False, index=True
+    )
+    organization_id = db.Column(
+        db.String, db.ForeignKey("organizations.id"), nullable=False, index=True
+    )
+
+    record_type = db.Column(db.String(20), nullable=False)   # invoice|payment|supplier
+    record_id = db.Column(db.String, nullable=False)
+
+    # What a person would call it: the bill number, the payment reference, the
+    # supplier name. Also what reconciliation matches on.
+    ref = db.Column(db.String(200), nullable=True)
+    counterparty = db.Column(db.String(200), nullable=True)
+    amount = db.Column(db.Numeric(18, 4), nullable=True)
+    currency = db.Column(db.String(10), nullable=True)
+
+    status = db.Column(db.String(20), nullable=False, default=EXPORTED, index=True)
+    live_key = db.Column(db.String(80), nullable=True, unique=True, index=True)
+
+    def public(self) -> dict:
+        return {
+            "id": self.id,
+            "recordType": self.record_type,
+            "recordId": self.record_id,
+            "ref": self.ref,
+            "counterparty": self.counterparty,
+            "amount": as_json(self.amount),
+            "currency": self.currency,
+            "status": self.status,
+        }

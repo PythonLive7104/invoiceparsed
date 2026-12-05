@@ -138,11 +138,19 @@ def apply_headline_fields(row, data: dict) -> None:
         row.invoice_date = data.get("period_start")
         row.due_date = data.get("period_end")
         row.total = data.get("closing_balance")
+        # A statement has no subtotal or tax: a closing balance is not a
+        # supply, and putting zeroes here would make it look like one in the
+        # tax report.
+        row.subtotal = None
+        row.tax_total = None
     else:
         row.vendor_name = (data.get("vendor") or {}).get("name")
         row.invoice_number = data.get("invoice_number")
         row.invoice_date = data.get("invoice_date")
         row.due_date = data.get("due_date")
         row.total = data.get("total")
+    if row.doc_type in ("invoice", "receipt"):
+        row.subtotal = data.get("subtotal")
+        row.tax_total = data.get("tax")
     row.currency = data.get("currency")
     row.data = json_dumps(data)

@@ -90,8 +90,12 @@ def upsert_from_invoice(organization_id, vendor: dict):
         tax_id=tax_id,
         registration_number=(vendor.get("registration_number") or None),
     )
-    _apply_bank(supplier, vendor.get("bank_details"))
     db.session.add(supplier)
+    # Flushed before the alert so the row has an id to point at: a new
+    # supplier and the alert about its payment details are written together or
+    # not at all.
+    db.session.flush()
+    _record_bank_from_document(supplier, vendor.get("bank_details"))
     return supplier, True
 
 
@@ -105,11 +109,27 @@ def _fill_blanks(supplier, vendor: dict) -> None:
     # Bank details are deliberately NOT auto-updated here. Silently replacing
     # payment instructions from a scanned document is exactly the mechanism
     # invoice-redirection fraud relies on; a change has to be made by a person.
+    #
+    # Filling them when there are none is allowed, because that is a record
+    # being created rather than payment instructions being redirected - but it
+    # is still an account nobody chose, so it raises an alert attributed to
+    # the document (P2.1b). That is arguably the most important alert of all:
+    # a person changing details at least decided something.
     if not any([
         supplier.bank_name, supplier.bank_account_number,
         supplier.bank_iban, supplier.bank_swift,
     ]):
-        _apply_bank(supplier, vendor.get("bank_details"))
+        _record_bank_from_document(supplier, vendor.get("bank_details"))
+
+
+def _record_bank_from_document(supplier, bank) -> None:
+    import bank_alerts
+
+    before = bank_alerts.snapshot(supplier)
+    _apply_bank(supplier, bank)
+    bank_alerts.record(
+        supplier, before, user_id=None, source=bank_alerts.DOCUMENT
+    )
 
 
 def _apply_bank(supplier, bank) -> None:

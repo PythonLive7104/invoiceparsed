@@ -11,6 +11,9 @@ import { cn } from "@/lib/utils";
 // Pricing and API go to their dedicated pages.
 const links = [
   { href: "/#features", label: "Features" },
+  // Front and centre rather than buried in the footer: a visitor who only
+  // sees "Features" assumes the product ends at a CSV download.
+  { to: "/accounts-payable", label: "Accounts payable" },
   { href: "/#how", label: "How it works" },
   { to: "/pricing", label: "Pricing" },
   { to: "/docs", label: "API" },
@@ -56,13 +59,13 @@ export function MarketingNav() {
       >
         <Logo />
 
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="hidden items-center gap-1 lg:flex">
           {links.map((l) => (
             <NavItem key={l.label} link={l} />
           ))}
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           {user ? (
             <Button to="/dashboard" size="sm">
               Go to dashboard
@@ -80,7 +83,7 @@ export function MarketingNav() {
         </div>
 
         <button
-          className="grid h-10 w-10 place-items-center rounded-lg text-slate-200 hover:bg-white/[0.06] md:hidden"
+          className="grid h-10 w-10 place-items-center rounded-lg text-slate-200 hover:bg-white/[0.06] lg:hidden"
           onClick={() => setOpen((o) => !o)}
           aria-label="Toggle menu"
         >
@@ -89,7 +92,7 @@ export function MarketingNav() {
       </motion.nav>
 
       {open && (
-        <div className="border-t border-white/[0.06] bg-ink-950/95 px-5 py-4 md:hidden">
+        <div className="border-t border-white/[0.06] bg-ink-950/95 px-5 py-4 lg:hidden">
           <div className="flex flex-col gap-1">
             {links.map((l) => (
               <NavItem key={l.label} link={l} onClick={() => setOpen(false)} className="hover:bg-white/[0.06]" />

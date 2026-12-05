@@ -6,6 +6,7 @@ import {
 import { api, apiError } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { BankChangeBanner } from "@/components/dashboard/BankChangeLog";
 import { useAuth } from "@/lib/auth.jsx";
 import {
   PAYABLES,
@@ -90,6 +91,10 @@ export default function Suppliers() {
           <Plus size={16} /> Add supplier
         </Button>
       </div>
+
+      {/* Above the duplicate warning: a redirected payment is a loss, a
+          duplicate supplier is a tidiness problem. */}
+      <BankChangeBanner />
 
       {duplicates.length > 0 && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">

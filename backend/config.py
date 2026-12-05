@@ -69,6 +69,9 @@ class Config:
     MODEL_INVOICE = os.getenv("MODEL_INVOICE", OPENAI_MODEL)
     MODEL_RECEIPT = os.getenv("MODEL_RECEIPT", OPENAI_MODEL)
     MODEL_STATEMENT = os.getenv("MODEL_STATEMENT", OPENAI_MODEL)
+    # The assistant only routes and words; it never reads a document, so it
+    # does not need the vision-capable model the extractors do.
+    MODEL_ASSISTANT = os.getenv("MODEL_ASSISTANT", OPENAI_MODEL)
 
     # Where the contact form sends messages.
     CONTACT_TO = os.getenv("CONTACT_TO", "invoiceparsed@gmail.com")
@@ -87,6 +90,12 @@ class Config:
 
     # Rate limits for support endpoints (per IP).
     RATELIMIT_CHAT = os.getenv("RATELIMIT_CHAT", "20 per minute")
+    # The financial assistant (P4.5). Each free-text question costs two model
+    # calls, so this is tighter than the rule-based support chat above, and
+    # there is a per-organization daily cap behind it - a per-IP limit alone
+    # does nothing about one organization with many users.
+    RATELIMIT_ASSISTANT = os.getenv("RATELIMIT_ASSISTANT", "12 per minute")
+    ASSISTANT_DAILY_LIMIT = int(os.getenv("ASSISTANT_DAILY_LIMIT", "200"))
     RATELIMIT_CONTACT = os.getenv("RATELIMIT_CONTACT", "5 per minute")
 
     # Number of reverse-proxy hops to trust for X-Forwarded-* (real client IP +
@@ -106,6 +115,19 @@ class Config:
 
     # Resend (transactional email)
     RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+
+    # ── Inbound email (P2.8) ────────────────────────────────────────────
+    # The domain intake addresses live on. A subdomain, so the MX records for
+    # inbound mail cannot interfere with the ones that deliver the
+    # organization's own email.
+    INBOUND_EMAIL_DOMAIN = os.getenv(
+        "INBOUND_EMAIL_DOMAIN", "in.invoiceparsed.com"
+    )
+    # Shared secret the mail provider signs its webhook with. EMPTY DISABLES
+    # THE ENDPOINT ENTIRELY, which is the right default: an unauthenticated
+    # route that creates documents is not something to have switched on
+    # because somebody forgot to configure it.
+    INBOUND_EMAIL_SECRET = os.getenv("INBOUND_EMAIL_SECRET", "")
     RESEND_FROM = os.getenv("RESEND_FROM", "InvoiceParsed <onboarding@resend.dev>")
 
     # Sentry error monitoring. Leave SENTRY_DSN blank to disable (dev/tests).

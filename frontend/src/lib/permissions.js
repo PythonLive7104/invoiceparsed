@@ -32,6 +32,9 @@ export const PERMISSIONS = {
   paymentsWrite: "payments:write",
   reconciliation: "reconciliation:write",
 
+  aiQuery: "ai:query",
+  auditRead: "audit:read",
+
   membersManage: "members:manage",
   billingManage: "billing:manage",
   organizationSettings: "organization:settings",

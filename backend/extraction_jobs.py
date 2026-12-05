@@ -116,13 +116,53 @@ def _after_extraction(record, document) -> None:
 
     _step(record, "supplier attach", lambda: _attach_supplier(record, document))
     _step(record, "processing stats", lambda: _record_stats(record, document))
+    # An invoice is "unpaid" from the moment it exists. Until now nothing set
+    # this: `payment_state` stayed NULL until somebody happened to open the
+    # payables ledger, which refreshes it - so every report that filters on it
+    # (a supplier's scorecard, the league table, the assistant) under-reported
+    # what was owed until then.
+    _step(record, "payment state", lambda: _payment_state(record))
     _step(record, "duplicate detection", lambda: _find_duplicates(record))
 
     if organization is not None and plan_allows(organization.plan, PAYABLES):
         _step(record, "PO matching", lambda: _match_purchase_order(record, document))
+        # After matching, deliberately: where an invoice is matched to an
+        # order, that order's category wins over any keyword rule, and the
+        # match has to exist before it can be read (P1.9).
+        _step(record, "categorization", lambda: _categorize(record, document))
 
     db.session.commit()
+
+    # After the commit, like the supplier route: a slow or failing send must
+    # not be able to lose an extraction that already succeeded. If the
+    # supplier attach above filled payment details off this document, this is
+    # what tells somebody nobody chose them (P2.1b).
+    _step(record, "bank-detail alerts", lambda: _notify_bank_alerts(organization))
+
     _dispatch_webhook(record, document)
+
+
+def _payment_state(record) -> None:
+    import payments
+
+    if record.doc_type == "invoice":
+        payments.recompute_payment_state(record)
+
+
+def _categorize(record, document) -> None:
+    import categorization
+
+    categorization.apply_to(record, document)
+
+
+def _notify_bank_alerts(organization) -> None:
+    import bank_alerts
+
+    if organization is None:
+        return
+    bank_alerts.notify_pending(
+        organization.id, organization_name=getattr(organization, "name", None)
+    )
 
 
 def _step(record, label: str, action) -> None:
@@ -149,10 +189,12 @@ def _attach_supplier(record, document) -> None:
 
 
 def _record_stats(record, document) -> None:
-    from validation import validate_invoice
+    from validation import validate_for_organization
 
     if record.doc_type == "invoice" and isinstance(document, dict):
-        verdict = validate_invoice(document)
+        # The organization's own required fields and confidence threshold
+        # (P1.2), not the defaults.
+        verdict = validate_for_organization(document, record.organization_id)
         record.validation_status = verdict["status"]
         record.validation_issue_count = verdict["issueCount"]
     else:

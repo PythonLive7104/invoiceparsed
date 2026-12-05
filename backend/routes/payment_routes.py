@@ -18,7 +18,14 @@ from flask import Blueprint, g, jsonify, request
 
 from auth import api_or_login_required
 from extensions import db
-from models import Extraction, Supplier, SupplierPayment, User
+from models import (
+    ApprovalRequest,
+    ApprovalRule,
+    Extraction,
+    Supplier,
+    SupplierPayment,
+    User,
+)
 from money import as_json
 from payments import (
     OPEN_STATES,
@@ -91,8 +98,17 @@ def _invoice_payload(record) -> dict:
         "total": as_json(record.total),
         "amountPaid": as_json(record.amount_paid),
         "outstanding": as_json(outstanding(record)),
+        # Tax deducted at source. Reported alongside the paid figure because
+        # the two together are what settles the invoice, and showing only one
+        # makes a settled invoice look part-paid.
+        "withheldAmount": as_json(record.withholding_amount),
+        "withholdingRate": as_json(record.withholding_rate),
+        "withholdingRemitted": record.withholding_remitted_at is not None,
         "dueDate": record.due_date,
         "state": record.payment_state,
+        # So the payables screen can show that an invoice is being paid
+        # without having been authorized, rather than only saying so once.
+        "approvalState": record.approval_state,
         "disputed": record.disputed_at is not None,
         "disputeReason": record.dispute_reason,
         "disputedBy": _user_label(record.disputed_by_user_id, cache),
@@ -181,7 +197,12 @@ def list_payables():
             "total": as_json(row.total),
             "amountPaid": as_json(row.amount_paid),
             "outstanding": as_json(outstanding(row)),
+            "withheldAmount": as_json(row.withholding_amount),
             "state": row.payment_state,
+            # So the ledger can show an invoice being paid without having
+            # been authorized, rather than only saying so at the moment of
+            # payment when it is already too late to matter.
+            "approvalState": row.approval_state,
         }
         for row in rows
     ]
@@ -269,12 +290,59 @@ def record_payment(eid):
     db.session.commit()
 
     payload = _invoice_payload(record)
+    warnings = []
     if over > 0:
-        payload["warning"] = (
+        warnings.append(
             f"This takes the total paid {as_json(over)} above the invoice. "
             "Recorded anyway — check for a duplicate payment."
         )
+    unapproved = _unapproved_warning(record)
+    if unapproved:
+        warnings.append(unapproved)
+    if warnings:
+        payload["warning"] = " ".join(warnings)
+        payload["warnings"] = warnings
     return jsonify(payload), 201
+
+
+def _unapproved_warning(record) -> str | None:
+    """Flag a payment against an invoice nobody authorized.
+
+    Warned, never refused — the same reasoning as an overpayment. This module
+    records what already happened at the bank, and refusing to write down a
+    payment that has left the account would make the ledger disagree with the
+    bank statement. That is a worse failure than an unapproved payment nobody
+    can see, and it would also make P2.7 reconciliation impossible for exactly
+    the transactions that most need explaining.
+
+    The control that actually prevents unauthorized payment is approval
+    happening before somebody goes to the bank. This is the audit trail for
+    when it did not.
+    """
+    if record.approval_state == ApprovalRequest.APPROVED:
+        return None
+    try:
+        from approvals import find_rule
+        from routes.approval_routes import _facts_for_invoice
+
+        rule = find_rule(record.organization_id, ApprovalRule.INVOICE,
+                         _facts_for_invoice(record))
+        db.session.commit()
+    except Exception:
+        logger.exception("could not check approval for invoice %s", record.id)
+        return None
+
+    if rule is None:
+        # No rule covers this invoice, so there was nothing to approve.
+        return None
+    if record.approval_state == ApprovalRequest.REJECTED:
+        return ("This invoice was REJECTED in approval and has been paid "
+                "anyway. Recorded — somebody should know.")
+    if record.approval_state == ApprovalRequest.PENDING:
+        return ("This invoice is still awaiting approval. Recorded, but it "
+                "was paid before it was authorized.")
+    return (f"This invoice needed approval under '{rule.name}' and was never "
+            "submitted. Recorded, but it was paid without authorization.")
 
 
 @payment_bp.post("/<payment_id>/void")

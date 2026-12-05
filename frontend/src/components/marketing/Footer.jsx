@@ -7,6 +7,7 @@ const groups = [
   {
     title: "Product",
     links: [
+      { label: "Accounts payable", to: "/accounts-payable" },
       { label: "Pricing", to: "/pricing" },
       { label: "API docs", to: "/docs" },
       { label: "FAQ", to: "/faq" },
@@ -51,8 +52,9 @@ export function Footer() {
         <div>
           <Logo />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500">
-            AI-powered invoice and receipt data extraction for small businesses and freelancers.
-            Upload, extract, export — in seconds.
+            AI-powered accounts payable for growing businesses. Extract invoices,
+            receipts and statements, match them against your orders and
+            deliveries, route them for approval, and track every payment.
           </p>
         </div>
         {groups.map((g) => (

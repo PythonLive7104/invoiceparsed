@@ -19,20 +19,29 @@ from extensions import db, limiter, migrate
 from json_provider import DecimalJSONProvider
 from plans import PLAN_ORDER, PLANS
 from routes import (
+    accounting_bp,
+    analytics_bp,
+    anomaly_bp,
     approval_bp,
+    assistant_bp,
     auth_bp,
     billing_bp,
+    category_bp,
     demo_bp,
     extract_bp,
     goods_receipt_bp,
+    inbound_bp,
     keys_bp,
     match_bp,
     organization_bp,
     payment_bp,
+    performance_bp,
     purchase_order_bp,
     reconciliation_bp,
     supplier_bp,
     support_bp,
+    tax_bp,
+    validation_bp,
     webhook_bp,
 )
 
@@ -101,6 +110,15 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(goods_receipt_bp)
     app.register_blueprint(approval_bp)
     app.register_blueprint(payment_bp)
+    app.register_blueprint(tax_bp)
+    app.register_blueprint(analytics_bp)
+    app.register_blueprint(anomaly_bp)
+    app.register_blueprint(performance_bp)
+    app.register_blueprint(category_bp)
+    app.register_blueprint(inbound_bp)
+    app.register_blueprint(validation_bp)
+    app.register_blueprint(assistant_bp)
+    app.register_blueprint(accounting_bp)
     app.register_blueprint(reconciliation_bp)
     app.register_blueprint(support_bp)
 

@@ -40,9 +40,18 @@ WARNING = "warning"
 _SEVERITY_STATUS = {ERROR: INVALID, REVIEW: REQUIRES_REVIEW, WARNING: VALID_WITH_WARNINGS}
 _STATUS_RANK = {VALID: 0, VALID_WITH_WARNINGS: 1, REQUIRES_REVIEW: 2, INVALID: 3}
 
-# Fields an invoice is unusable without. Organization-configurable later
-# (P1.2 asks for it); this is the default set.
+# Fields an invoice is unusable without, and the default set. Configurable
+# per organization (P1.2): see `settings_for` below.
 DEFAULT_REQUIRED_FIELDS = ("invoice_number", "vendor_name", "invoice_date", "total", "currency")
+
+# Every field that MAY be required. A closed list, so a client cannot
+# configure a requirement for a field no document carries - which would make
+# every invoice invalid and look like a bug in extraction rather than a
+# setting somebody chose.
+REQUIREABLE_FIELDS = (
+    "invoice_number", "vendor_name", "customer_name", "invoice_date",
+    "due_date", "total", "currency",
+)
 
 # How far totals may drift before it is reported. Covers ordinary per-line
 # rounding on a long invoice without hiding a real transposition.
@@ -303,13 +312,25 @@ def _check_confidence(inv, threshold=LOW_CONFIDENCE) -> list:
 
 
 # ─── Entry point ─────────────────────────────────────────────────────────────
-def validate_invoice(inv: dict, *, required_fields=None, today=None) -> dict:
+def validate_invoice(inv: dict, *, required_fields=None,
+                     confidence_threshold=None, today=None) -> dict:
     """Validate a normalized invoice. Returns a status plus the issues found.
 
     `inv` is not modified.
     """
     inv = inv if isinstance(inv, dict) else {}
-    required = tuple(required_fields or DEFAULT_REQUIRED_FIELDS)
+    # `is None`, NOT `or`. An empty tuple is falsy, so `required_fields or
+    # DEFAULT_REQUIRED_FIELDS` quietly turned "require nothing" into "require
+    # the defaults" - which defeats the whole point of making this
+    # configurable, and does it one line below the setting that says
+    # otherwise. Same for the threshold: `or` would swallow a legitimate 0.
+    required = (
+        DEFAULT_REQUIRED_FIELDS if required_fields is None
+        else tuple(required_fields)
+    )
+    threshold = (
+        LOW_CONFIDENCE if confidence_threshold is None else confidence_threshold
+    )
 
     issues = [
         *_check_required(inv, required),
@@ -317,7 +338,7 @@ def validate_invoice(inv: dict, *, required_fields=None, today=None) -> dict:
         *_check_dates(inv, today=today),
         *_check_supplier(inv),
         *_check_currency(inv),
-        *_check_confidence(inv),
+        *_check_confidence(inv, threshold),
     ]
 
     status = VALID
@@ -338,3 +359,76 @@ def validate_invoice(inv: dict, *, required_fields=None, today=None) -> dict:
         # Convenience for list views, which only need "is anything wrong".
         "issueCount": len(issues),
     }
+
+
+# ─── Per-organization configuration (P1.2) ───────────────────────────────────
+def settings_for(organization_id: str):
+    """This organization's validation settings, creating the row on first use.
+
+    Added to the session but not committed, like the other `settings_for`
+    helpers: the caller owns the transaction, so reading settings inside a
+    larger operation cannot half-commit it.
+    """
+    from extensions import db
+    from models import ValidationSettings
+
+    found = ValidationSettings.query.filter_by(
+        organization_id=organization_id
+    ).first()
+    if found is not None:
+        return found
+    created = ValidationSettings(organization_id=organization_id)
+    db.session.add(created)
+    db.session.flush()
+    return created
+
+
+def parse_required(value) -> tuple:
+    """A stored or submitted list of required fields, cleaned.
+
+    Unknown names are dropped rather than rejected: a client sending a field
+    this version does not know about should not make the whole settings screen
+    unusable. Order follows REQUIREABLE_FIELDS so the stored value is stable
+    regardless of what order they arrived in.
+    """
+    if isinstance(value, str):
+        items = [part.strip() for part in value.split(",")]
+    elif isinstance(value, list | tuple):
+        items = [str(part).strip() for part in value]
+    else:
+        return ()
+    chosen = {item for item in items if item in REQUIREABLE_FIELDS}
+    return tuple(field for field in REQUIREABLE_FIELDS if field in chosen)
+
+
+def required_for(organization_id: str) -> tuple:
+    """The fields this organization requires, falling back to the defaults.
+
+    NULL means "use the defaults"; an empty string means "require nothing",
+    which is a choice somebody made and must not be silently replaced by the
+    defaults on the next read.
+    """
+    settings = settings_for(organization_id)
+    if settings.required_fields is None:
+        return DEFAULT_REQUIRED_FIELDS
+    return parse_required(settings.required_fields)
+
+
+def threshold_for(organization_id: str) -> float:
+    from money import to_decimal
+
+    settings = settings_for(organization_id)
+    value = to_decimal(settings.low_confidence_threshold)
+    if value is None:
+        return LOW_CONFIDENCE
+    return float(value)
+
+
+def validate_for_organization(inv: dict, organization_id: str, *, today=None) -> dict:
+    """`validate_invoice` with this organization's own rules applied."""
+    return validate_invoice(
+        inv,
+        required_fields=required_for(organization_id),
+        confidence_threshold=threshold_for(organization_id),
+        today=today,
+    )

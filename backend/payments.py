@@ -22,6 +22,16 @@ Three rules.
 3. **A dispute outranks arithmetic.** It is a human assertion rather than a
    derived figure, and an invoice somebody is arguing about must not sit
    quietly in "overdue" where a payment run will sweep it up.
+
+4. **Tax withheld at source settles the invoice.** Where withholding tax has
+   been deducted (see tax.py), the supplier is paid the total LESS the
+   withheld amount and is owed nothing further, so settlement is measured
+   against `amount_paid + withholding_amount`. Without this an invoice with
+   5% withheld would sit at 95% paid forever, and the product would chase a
+   balance the supplier is never owed - which is exactly what the business
+   would then do, because this ledger is what it chases from. The obligation
+   that remains is to the revenue authority rather than to the supplier, and
+   `tax.remit` tracks it separately.
 """
 import logging
 from datetime import date, datetime
@@ -88,12 +98,26 @@ def paid_against(extraction: Extraction) -> Decimal:
     return to_decimal(total) or ZERO
 
 
+def withheld(extraction: Extraction) -> Decimal:
+    """Tax deducted from this invoice at source, or zero.
+
+    A column rather than a computed figure, so this - and `payment_state`
+    with it - stays a pure function of the row.
+    """
+    return to_decimal(extraction.withholding_amount) or ZERO
+
+
+def settled(extraction: Extraction) -> Decimal:
+    """What the supplier's debt has been discharged by: paid plus withheld."""
+    return (to_decimal(extraction.amount_paid) or ZERO) + withheld(extraction)
+
+
 def outstanding(extraction: Extraction) -> Decimal:
     """What is still owed. Never negative: an overpayment is a credit to chase,
     not a negative debt, and showing it as one would make a supplier statement
     total wrongly."""
     invoiced = to_decimal(extraction.total) or ZERO
-    remaining = invoiced - (to_decimal(extraction.amount_paid) or ZERO)
+    remaining = invoiced - settled(extraction)
     return remaining if remaining > 0 else ZERO
 
 
@@ -107,7 +131,9 @@ def payment_state(extraction: Extraction, *, today=None) -> str:
         return DISPUTED
 
     invoiced = to_decimal(extraction.total) or ZERO
-    paid = to_decimal(extraction.amount_paid) or ZERO
+    # Withheld tax counts towards settlement: the supplier is owed the total
+    # less what was deducted at source. See rule 4.
+    paid = settled(extraction)
 
     if invoiced > 0 and paid >= invoiced - SETTLED_TOLERANCE:
         return PAID
@@ -241,6 +267,10 @@ def payables_summary(organization_id: str, *, today=None) -> dict:
             db.func.count(Extraction.id),
             db.func.sum(Extraction.total, type_=db.Numeric(18, 4)),
             db.func.sum(Extraction.amount_paid, type_=db.Numeric(18, 4)),
+            # Withheld tax is not owed to the supplier, so a summary that
+            # ignored it would report an outstanding figure nobody will ever
+            # be paid.
+            db.func.sum(Extraction.withholding_amount, type_=db.Numeric(18, 4)),
         )
         .filter(
             Extraction.organization_id == organization_id,
@@ -254,11 +284,15 @@ def payables_summary(organization_id: str, *, today=None) -> dict:
 
     by_state = {state: 0 for state in STATES}
     outstanding_by_currency: dict[str, Decimal] = {}
-    for state, currency, count, invoiced, paid in rows:
+    for state, currency, count, invoiced, paid, tax_withheld in rows:
         if state in by_state:
             by_state[state] += count
         if state in OPEN_STATES:
-            owed = (to_decimal(invoiced) or ZERO) - (to_decimal(paid) or ZERO)
+            owed = (
+                (to_decimal(invoiced) or ZERO)
+                - (to_decimal(paid) or ZERO)
+                - (to_decimal(tax_withheld) or ZERO)
+            )
             if owed > 0:
                 key = currency or "—"
                 outstanding_by_currency[key] = (

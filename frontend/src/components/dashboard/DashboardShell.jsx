@@ -1,12 +1,18 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   History,
+  Inbox as InboxIcon,
   Building2,
   ClipboardList,
+  BarChart3,
+  FileSpreadsheet,
+  Sparkles,
   GitCompareArrows,
+  ShieldAlert,
   Landmark,
+  Receipt,
   Lock,
   ShieldCheck,
   Wallet,
@@ -27,18 +33,47 @@ import { useAuth } from "@/lib/auth.jsx";
 // the page behind it makes the case for upgrading. Hiding it would mean
 // customers never discover the module exists, which is the opposite of what a
 // paywall is for. The server refuses the data either way.
-const nav = [
-  { to: "/dashboard", label: "Extract", icon: LayoutDashboard, end: true },
-  { to: "/dashboard/history", label: "History", icon: History },
-  { to: "/dashboard/suppliers", label: "Suppliers", icon: Building2, capability: "payables" },
-  { to: "/dashboard/purchase-orders", label: "Purchase orders", icon: ClipboardList, capability: "payables" },
-  { to: "/dashboard/matching", label: "Invoice matching", icon: GitCompareArrows, capability: "payables" },
-  { to: "/dashboard/approvals", label: "Approvals", icon: ShieldCheck, capability: "payables" },
-  { to: "/dashboard/payables", label: "Payables", icon: Wallet, capability: "payables" },
-  { to: "/dashboard/reconciliation", label: "Reconciliation", icon: Landmark, capability: "payables" },
-  { to: "/dashboard/api", label: "API & Webhooks", icon: Webhook },
-  { to: "/dashboard/billing", label: "Billing", icon: CreditCard },
-  { to: "/dashboard/settings", label: "Settings", icon: Settings },
+// Grouped, because a flat list of sixteen is a list nobody scans. The top
+// group is what people do every day; the rest are labelled by what they are
+// for. A `null` label is a group with no heading.
+const NAV_GROUPS = [
+  {
+    label: null,
+    items: [
+      { to: "/dashboard", label: "Extract", icon: LayoutDashboard, end: true },
+      { to: "/dashboard/history", label: "History", icon: History },
+      { to: "/dashboard/inbox", label: "Invoice inbox", icon: InboxIcon, capability: "payables" },
+    ],
+  },
+  {
+    label: "Insight",
+    items: [
+      { to: "/dashboard/ask", label: "Ask", icon: Sparkles, capability: "payables" },
+      { to: "/dashboard/insights", label: "Insights", icon: BarChart3, capability: "payables" },
+      { to: "/dashboard/anomalies", label: "Worth a look", icon: ShieldAlert, capability: "payables" },
+    ],
+  },
+  {
+    label: "Accounts payable",
+    items: [
+      { to: "/dashboard/suppliers", label: "Suppliers", icon: Building2, capability: "payables" },
+      { to: "/dashboard/purchase-orders", label: "Purchase orders", icon: ClipboardList, capability: "payables" },
+      { to: "/dashboard/matching", label: "Invoice matching", icon: GitCompareArrows, capability: "payables" },
+      { to: "/dashboard/approvals", label: "Approvals", icon: ShieldCheck, capability: "payables" },
+      { to: "/dashboard/payables", label: "Payables", icon: Wallet, capability: "payables" },
+      { to: "/dashboard/reconciliation", label: "Reconciliation", icon: Landmark, capability: "payables" },
+      { to: "/dashboard/tax", label: "Tax & withholding", icon: Receipt, capability: "payables" },
+      { to: "/dashboard/accounting", label: "Export to accounting", icon: FileSpreadsheet, capability: "payables" },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { to: "/dashboard/api", label: "API & Webhooks", icon: Webhook },
+      { to: "/dashboard/billing", label: "Billing", icon: CreditCard },
+      { to: "/dashboard/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ];
 
 export default function DashboardShell() {
@@ -57,28 +92,45 @@ export default function DashboardShell() {
         <Logo to="/" />
       </div>
 
-      <nav className="flex-1 space-y-1 px-3">
-        {nav.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            onClick={() => setOpen(false)}
-            className={({ isActive }) =>
-              cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
-                isActive
-                  ? "bg-brand-500/15 text-white ring-1 ring-inset ring-brand-400/25"
-                  : "text-slate-400 hover:bg-white/[0.04] hover:text-white",
-              )
-            }
-          >
-            <item.icon size={18} />
-            <span className="flex-1">{item.label}</span>
-            {item.capability && !has(item.capability) && (
-              <Lock size={13} className="shrink-0 text-slate-600" />
+      {/* `min-h-0` + `overflow-y-auto`: without them a flex child will not
+          shrink below its content, so on a shorter screen the bottom of the
+          list - Billing, Settings - was simply cut off with no way to reach it. */}
+      <nav
+        aria-label="Main"
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-2"
+      >
+        {NAV_GROUPS.map((group, index) => (
+          <div key={group.label ?? `group-${index}`}>
+            {group.label && (
+              <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                {group.label}
+              </div>
             )}
-          </NavLink>
+            <div className="space-y-0.5">
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all",
+                      isActive
+                        ? "bg-brand-500/15 text-white ring-1 ring-inset ring-brand-400/25"
+                        : "text-slate-400 hover:bg-white/[0.04] hover:text-white",
+                    )
+                  }
+                >
+                  <item.icon size={17} />
+                  <span className="flex-1">{item.label}</span>
+                  {item.capability && !has(item.capability) && (
+                    <Lock size={13} className="shrink-0 text-slate-600" />
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
 

@@ -219,6 +219,88 @@ message telling them to upload it again rather than a silent dead end.
 
 ---
 
+## 8. Upgrading to this release (migrations)
+
+Ten migrations ship together on top of the background-queue one
+(`c387cbbcd244`), from `2c03d209719a` (invoice approval state) through
+`a4d17c92e0b8` (accounting export batches). `docker compose exec backend flask
+db current` should report `a4d17c92e0b8 (head)` afterwards. The container entrypoint runs
+them before the server starts and **refuses to serve if they fail**, so there
+is nothing to run by hand.
+
+Two things to know first:
+
+- **The first boot is slower than usual.** `9d6f2ab7c418` backfills
+  `subtotal` and `tax_total` onto every existing invoice and receipt by reading
+  each stored document, in batches. On a database with tens of thousands of
+  documents allow a few extra minutes. It is resumable, skips anything it
+  cannot read (those rows keep NULL, which is what NULL means), and is safe to
+  retry.
+- **Take a backup first** (`./backups` has the nightly dump, or run the dump
+  command in [DB.md](DB.md)). Every migration has a tested downgrade, but a
+  backup is the only thing that undoes the backfill's data.
+
+Existing invoices have no `payment_state` until the payables ledger, a
+supplier scorecard or the assistant is first opened, which refreshes them. New
+invoices get one the moment they are extracted.
+
+## 9. Invoice inbox by email (optional)
+
+Off unless **both** are set in `backend/.env`; with no secret the webhook
+returns 404 on purpose, and the inbox screen tells the user their address will
+not receive anything yet.
+
+| Key | Value |
+|-----|-------|
+| `INBOUND_EMAIL_DOMAIN` | a **subdomain** you control, e.g. `in.invoiceparsed.com` — a subdomain so its MX records cannot interfere with the mail that delivers your own |
+| `INBOUND_EMAIL_SECRET` | a long random string; the provider signs every delivery with it |
+
+Then point that subdomain's MX records at your inbound mail provider and have
+it `POST` each message to `https://<your domain>/api/inbound/email` with the
+header `X-Signature: <hex HMAC-SHA256 of the raw request body, keyed with
+INBOUND_EMAIL_SECRET>`.
+
+> **Not yet verified against a real provider.** The body the endpoint expects
+> is `{messageId, to, from, subject, attachments: [{filename, contentType,
+> content}]}` with `content` base64, either at the top level or under `data`.
+> That is this application's contract, covered by tests that sign and send it
+> exactly that way. A provider's native webhook format may differ (some deliver
+> attachments by reference rather than inline), in which case a small
+> translation step is needed in front of it. Send a real test message and
+> check `/dashboard/inbox` before telling any supplier about the address.
+
+## 10. Exporting to accounting software
+
+Needs no configuration of its own. An administrator chooses the default expense
+account (and any per-category accounts) on the **Export to accounting** screen
+before the first bills export; until then the screen explains what is missing
+and refuses, rather than producing a file the import would reject.
+
+> **Not yet checked against real import screens.** The full-detail layout is
+> ours and exact. The QuickBooks, Xero and Zoho column headings follow each
+> product's bill-import template as we understand it and have not been compared
+> with a current one; the screen tells users to check them before their first
+> import. If a heading is wrong it is a one-line change in the `*_BILL` lists in
+> `backend/accounting_export.py`. Import one real file into a test company in
+> each product you intend to promise before you tell customers it works.
+
+## 11. The financial assistant (optional)
+
+Works with no extra configuration: the suggested questions run directly and
+need no model. Typed questions use the existing `OPENAI_API_KEY`.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `MODEL_ASSISTANT` | `OPENAI_MODEL` | model used to pick a report and word the result; it never reads documents, so it does not need the vision model the extractors use |
+| `RATELIMIT_ASSISTANT` | `12 per minute` | per-client limit on typed questions |
+| `ASSISTANT_DAILY_LIMIT` | `200` | typed questions per **organization** per day. Each costs two model calls; the suggested questions are free and not counted |
+
+Every question is recorded in `assistant_queries` (who, what, which report ran
+with which parameters) and is readable at `/api/assistant/log` by roles with
+audit access. Results are deliberately not stored.
+
+---
+
 ## Notes / sizing
 
 - **Memory budget:** Postgres (~150 MB) + nginx (~30 MB) + Redis (~5–10 MB) +

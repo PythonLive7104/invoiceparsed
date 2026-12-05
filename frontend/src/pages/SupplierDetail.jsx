@@ -6,6 +6,8 @@ import {
 import { api, apiError } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { formatDate, formatMoney } from "@/lib/utils";
+import { BankChangeLog } from "@/components/dashboard/BankChangeLog";
+import { SupplierScorecard } from "@/components/dashboard/SupplierScorecard";
 
 /**
  * One supplier: profile, spend and invoice history.
@@ -66,6 +68,9 @@ export default function SupplierDetail() {
   function startEditing() {
     const next = {};
     for (const [key] of PROFILE_FIELDS) next[key] = supplier[key] ?? "";
+    next.taxEntityType = supplier.taxEntityType ?? "";
+    next.withholdingExempt = Boolean(supplier.withholdingExempt);
+    next.withholdingExemptNote = supplier.withholdingExemptNote ?? "";
     if (supplier.bankDetails) {
       next.bankDetails = { ...supplier.bankDetails };
     }
@@ -251,6 +256,110 @@ export default function SupplierDetail() {
           </div>
         </div>
       ) : null}
+
+      {/* Tax treatment. Withholding rates often differ between a company and an
+          individual for the same service, and the invoice does not say which
+          this is - so a withholding rule written by supplier type can only
+          ever match once somebody has said. Until this card existed there was
+          nowhere to say it, and nobody could mark a supplier exempt either. */}
+      <div className="glass rounded-2xl p-5 sm:p-6">
+        <h2 className="text-sm font-semibold text-white">Tax treatment</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          Used by your withholding rules. Leave the type unset if you don&apos;t
+          know — a rule that depends on it simply won&apos;t apply, rather than
+          guessing.
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              Entity type
+            </div>
+            {editing ? (
+              <>
+                <select
+                  value={draft.taxEntityType ?? ""}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, taxEntityType: e.target.value }))
+                  }
+                  className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-ink-900/60 px-2.5 text-sm text-white outline-none focus:border-brand-400/60"
+                >
+                  <option value="">Not set</option>
+                  <option value="company">Company</option>
+                  <option value="individual">Individual</option>
+                </select>
+                {fieldErrors.taxEntityType && (
+                  <span className="mt-1 block text-xs text-rose-300">
+                    {fieldErrors.taxEntityType}
+                  </span>
+                )}
+              </>
+            ) : (
+              <div className="mt-1 text-sm capitalize text-slate-200">
+                {supplier.taxEntityType || "Not set"}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              Withholding
+            </div>
+            {editing ? (
+              <label className="mt-2 flex items-start gap-2 text-sm text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.withholdingExempt)}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, withholdingExempt: e.target.checked }))
+                  }
+                  className="mt-0.5 h-4 w-4 rounded border-white/20 bg-ink-900/60"
+                />
+                <span>
+                  Exempt — never suggest a deduction for this supplier
+                </span>
+              </label>
+            ) : (
+              <div className="mt-1 text-sm text-slate-200">
+                {supplier.withholdingExempt
+                  ? "Exempt — no deduction is suggested"
+                  : "Applies according to your rules"}
+              </div>
+            )}
+          </div>
+
+          {(editing ? draft.withholdingExempt : supplier.withholdingExempt) && (
+            <div className="sm:col-span-2">
+              <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Exemption note
+              </div>
+              {editing ? (
+                <input
+                  value={draft.withholdingExemptNote ?? ""}
+                  maxLength={300}
+                  placeholder="e.g. exemption certificate no. and expiry"
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, withholdingExemptNote: e.target.value }))
+                  }
+                  className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-ink-900/60 px-2.5 text-sm text-white placeholder:text-slate-600 outline-none focus:border-brand-400/60"
+                />
+              ) : (
+                <div className="mt-1 text-sm text-slate-200">
+                  {supplier.withholdingExemptNote || "—"}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Before the payment details: how they have behaved is the context
+          somebody needs before looking at where the money goes. */}
+      <SupplierScorecard supplierId={supplier.id} />
+
+      {/* Under the details rather than beside them: the question "have these
+          changed?" only arises once you are looking at what to pay. Renders
+          nothing where they never have. */}
+      {supplier.bankDetails ? <BankChangeLog supplierId={supplier.id} /> : null}
 
       <div className="glass overflow-hidden rounded-2xl">
         <h2 className="border-b border-white/[0.06] px-5 py-4 text-sm font-semibold text-white">

@@ -14,6 +14,14 @@ import {
   ArrowRight,
   ClipboardList,
   GitCompareArrows,
+  PackageCheck,
+  Stamp,
+  Landmark,
+  Wallet,
+  BarChart3,
+  FileSpreadsheet,
+  ShieldAlert,
+  Sparkles,
   User,
   Building2,
 } from "lucide-react";
@@ -32,6 +40,7 @@ import {
   AUDIENCES,
   FEATURES,
   PAYABLES_SECTION,
+  REPORTING,
   STATS,
   STEPS,
 } from "@/content/home";
@@ -43,7 +52,8 @@ import { cn } from "@/lib/utils";
 // lucide components here.
 const ICONS = {
   Upload, ScanLine, FileJson, Gauge, Clock, ShieldCheck, Layers, User,
-  Building2, ClipboardList, GitCompareArrows,
+  Building2, ClipboardList, GitCompareArrows, PackageCheck, Stamp, Landmark,
+  Receipt, Wallet, BarChart3, ShieldAlert, Sparkles, FileSpreadsheet,
 };
 const audiences = AUDIENCES;
 const features = FEATURES;
@@ -82,13 +92,14 @@ export default function Landing() {
       <section id="features" className="relative py-24 sm:py-32">
         <div className="container-page">
           <Reveal className="mx-auto max-w-2xl text-center">
-            <span className="text-sm font-semibold text-brand-400">Everything you need</span>
+            <span className="text-sm font-semibold text-brand-400">Step one · extraction</span>
             <h2 className="mt-3 text-balance text-4xl font-semibold tracking-tight text-white sm:text-5xl">
               Built to kill manual data entry
             </h2>
             <p className="mt-4 text-lg text-slate-400">
-              InvoiceParsed reads your invoices accurately, then checks them against
-              what you actually agreed to buy.
+              Accurate data is where payables starts. InvoiceParsed reads your
+              invoices, receipts and statements first — then checks them against
+              what you agreed to buy and what actually arrived.
             </p>
           </Reveal>
 
@@ -126,7 +137,7 @@ export default function Landing() {
             <p className="mt-4 text-lg text-slate-400">{PAYABLES_SECTION.blurb}</p>
           </Reveal>
 
-          <div className="mt-16 grid gap-5 sm:grid-cols-2">
+          <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {PAYABLES_SECTION.features.map((f, i) => {
               const Icon = ICONS[f.icon];
               return (
@@ -143,16 +154,63 @@ export default function Landing() {
             })}
           </div>
 
-          <Reveal className="mt-12 text-center">
+          {/* The brief forbids moving money, so the page says so outright
+              rather than leaving a finance lead to wonder. */}
+          <Reveal className="mx-auto mt-10 max-w-3xl">
+            <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-5">
+              <ShieldCheck size={20} className="mt-0.5 shrink-0 text-emerald-400" />
+              <p className="text-sm leading-relaxed text-emerald-50/85">
+                {PAYABLES_SECTION.assurance}
+              </p>
+            </div>
+          </Reveal>
+
+          <Reveal className="mt-10 text-center">
             <Button to="/signup" size="lg" className="group">
               Start free
               <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5" />
             </Button>
             <p className="mt-3 text-sm text-slate-500">
-              Extraction is free on every plan. Suppliers, purchase orders and
-              invoice matching are included from Pro.
+              Extraction is free on every plan. Suppliers, purchase orders,
+              deliveries, matching, approvals, payment tracking and bank
+              reconciliation are included from Pro.
             </p>
           </Reveal>
+        </div>
+      </section>
+
+      <section id="reporting" className="relative py-20 sm:py-24">
+        <div className="container-page">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/25 bg-brand-500/10 px-3 py-1 text-xs font-semibold text-brand-300">
+              {REPORTING.eyebrow}
+            </span>
+            <h2 className="mt-4 text-balance text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+              {REPORTING.title}
+            </h2>
+            <p className="mt-4 text-lg text-slate-400">{REPORTING.blurb}</p>
+          </Reveal>
+
+          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {REPORTING.points.map((point, i) => {
+              const Icon = ICONS[point.icon];
+              return (
+                <Reveal key={point.title} delay={i * 0.05}>
+                  <div className="glass h-full rounded-2xl p-6">
+                    <div className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500/10 text-brand-300 ring-1 ring-inset ring-brand-400/20">
+                      <Icon size={18} />
+                    </div>
+                    <h3 className="mt-4 text-base font-semibold text-white">
+                      {point.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                      {point.desc}
+                    </p>
+                  </div>
+                </Reveal>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -211,17 +269,17 @@ export default function Landing() {
           <Reveal className="mx-auto max-w-2xl text-center">
             <span className="text-sm font-semibold text-brand-400">How it works</span>
             <h2 className="mt-3 text-balance text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-              From file to data in {steps.length} steps
+              From document to payment in {steps.length} steps
             </h2>
           </Reveal>
 
-          <div className="relative mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
             <div className="pointer-events-none absolute left-0 right-0 top-12 hidden h-px bg-gradient-to-r from-transparent via-brand-500/40 to-transparent lg:block" />
             {steps.map((s, i) => {
               const Icon = ICONS[s.icon];
               return (
               <Reveal key={s.title} delay={i * 0.1}>
-                <div className="glass relative h-full rounded-2xl p-7 text-center">
+                <div className="glass relative h-full rounded-2xl p-6 text-center">
                   <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-gradient text-white shadow-glow-sm">
                     <Icon size={24} />
                   </div>
@@ -392,11 +450,12 @@ export default function Landing() {
           <Reveal className="glass relative overflow-hidden rounded-3xl px-8 py-16 text-center sm:px-16">
             <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[640px] -translate-x-1/2 rounded-full bg-radial-glow blur-2xl" />
             <h2 className="relative text-balance text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-              Stop typing invoices. Start shipping.
+              Stop typing invoices. Start controlling them.
             </h2>
             <p className="relative mx-auto mt-4 max-w-xl text-lg text-slate-400">
-              Join freelancers and small businesses reclaiming hours every week. Your first 5
-              invoices are on us.
+              Freelancers reclaim hours every week. Finance teams get the order,
+              the delivery, the approval and the payment on one record. Your
+              first 5 invoices are on us.
             </p>
             <div className="relative mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button to="/signup" size="lg">

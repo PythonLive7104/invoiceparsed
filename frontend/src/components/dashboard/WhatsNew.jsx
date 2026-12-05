@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
-  Building2,
-  ClipboardList,
-  GitCompareArrows,
+  BarChart3,
+  FileSpreadsheet,
+  Inbox as InboxIcon,
   Lock,
+  Receipt,
+  ShieldAlert,
   Sparkles,
   X,
 } from "lucide-react";
@@ -27,7 +29,7 @@ import { cn } from "@/lib/utils";
  * component, and reads/writes are wrapped because a private window or blocked
  * site data makes `localStorage` throw rather than return empty.
  */
-const RELEASE = "payables-2026-11";
+const RELEASE = "ask-inbox-insights-2026-12";
 const KEY = `invoiceparsed:whatsnew:${RELEASE}`;
 
 function wasDismissed() {
@@ -40,24 +42,43 @@ function wasDismissed() {
 
 const ITEMS = [
   {
-    to: "/dashboard/suppliers",
-    icon: Building2,
-    title: "Suppliers",
-    desc: "One record per business you buy from. Invoices attach themselves on upload, and spend is totalled per supplier.",
+    to: "/dashboard/ask",
+    icon: Sparkles,
+    title: "Ask your accounts",
+    desc: "What do we owe? Who do we spend the most with? What's late? Answered from your own records — it can't make a number up.",
   },
   {
-    to: "/dashboard/purchase-orders",
-    icon: ClipboardList,
-    title: "Purchase orders",
-    desc: "Record what you agreed to buy, route it for approval, and send the supplier a PDF.",
+    to: "/dashboard/inbox",
+    icon: InboxIcon,
+    title: "Invoice inbox",
+    desc: "Give suppliers an address to email invoices to. Approved senders go straight into extraction; everyone else is held for you.",
   },
   {
-    to: "/dashboard/matching",
-    icon: GitCompareArrows,
-    title: "Invoice matching",
-    desc: "Every arriving invoice checked against its order — prices, quantities, taxes and totals, with over-invoicing caught across invoices.",
+    to: "/dashboard/insights",
+    icon: BarChart3,
+    title: "Insights",
+    desc: "Spend by month, supplier and department, ageing bands, and what falls due next — all totalled by the database.",
+  },
+  {
+    to: "/dashboard/anomalies",
+    icon: ShieldAlert,
+    title: "Worth a look",
+    desc: "Duplicates, changed payment details and unusual amounts, each with the figures it fired on. Never called fraud.",
+  },
+  {
+    to: "/dashboard/accounting",
+    icon: FileSpreadsheet,
+    title: "Export to accounting",
+    desc: "Bills, payments and suppliers as files for QuickBooks, Xero, Zoho or your accountant. Each is tracked, so nothing goes in twice.",
+  },
+  {
+    to: "/dashboard/tax",
+    icon: Receipt,
+    title: "Tax & withholding",
+    desc: "Your own tax rules. Withholding calculated on the right base, and a deadline-aged list of what you still have to remit.",
   },
 ];
+
 
 export function WhatsNew() {
   const { has } = useAuth();
@@ -96,11 +117,12 @@ export function WhatsNew() {
       </div>
 
       <h2 className="mt-2.5 text-lg font-semibold tracking-tight text-white">
-        InvoiceParsed now runs your payables, not just your extraction
+        Ask questions, email invoices in, and see where the money went
       </h2>
       <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-400">
-        Extraction told you what an invoice said. These three tell you whether
-        you should pay it.
+        New since you last looked: a way to ask about your own figures in plain
+        English, an inbox suppliers can email invoices to, and the reports that
+        tell you what you owe and what looks wrong.
         {locked && " Included on the Pro plan and above."}
       </p>
 
@@ -128,10 +150,10 @@ export function WhatsNew() {
 
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
-          to={locked ? "/dashboard/billing" : "/dashboard/purchase-orders"}
+          to={locked ? "/dashboard/billing" : "/dashboard/ask"}
           className="group inline-flex items-center gap-1.5 text-sm font-medium text-brand-200 transition-colors hover:text-white"
         >
-          {locked ? "See the Pro plan" : "Raise your first order"}
+          {locked ? "See the Pro plan" : "Ask your first question"}
           <ArrowRight
             size={14}
             className="transition-transform group-hover:translate-x-0.5"

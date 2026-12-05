@@ -17,6 +17,7 @@ const VerifyEmail = lazy(() => import("@/pages/VerifyEmail.jsx"));
 const Faq = lazy(() => import("@/pages/Faq.jsx"));
 const Pricing = lazy(() => import("@/pages/Pricing.jsx"));
 const About = lazy(() => import("@/pages/About.jsx"));
+const AccountsPayable = lazy(() => import("@/pages/AccountsPayable.jsx"));
 const Contact = lazy(() => import("@/pages/Contact.jsx"));
 const ApiDocs = lazy(() => import("@/pages/ApiDocs.jsx"));
 const BlogIndex = lazy(() => import("@/pages/BlogIndex.jsx"));
@@ -36,6 +37,12 @@ const InvoiceMatching = lazy(() => import("@/pages/InvoiceMatching.jsx"));
 const Approvals = lazy(() => import("@/pages/Approvals.jsx"));
 const Payables = lazy(() => import("@/pages/Payables.jsx"));
 const Reconciliation = lazy(() => import("@/pages/Reconciliation.jsx"));
+const Tax = lazy(() => import("@/pages/Tax.jsx"));
+const Insights = lazy(() => import("@/pages/Insights.jsx"));
+const Anomalies = lazy(() => import("@/pages/Anomalies.jsx"));
+const Inbox = lazy(() => import("@/pages/Inbox.jsx"));
+const Assistant = lazy(() => import("@/pages/Assistant.jsx"));
+const AccountingExport = lazy(() => import("@/pages/AccountingExport.jsx"));
 const SupplierDetail = lazy(() => import("@/pages/SupplierDetail.jsx"));
 const Billing = lazy(() => import("@/pages/Billing.jsx"));
 const CheckoutReturn = lazy(() => import("@/pages/CheckoutReturn.jsx"));
@@ -87,6 +94,7 @@ export default function App() {
           {/* Marketing / SEO content */}
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/about" element={<About />} />
+          <Route path="/accounts-payable" element={<AccountsPayable />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/docs" element={<ApiDocs />} />
           <Route path="/faq" element={<Faq />} />
@@ -136,6 +144,12 @@ export default function App() {
             <Route path="approvals" element={<Approvals />} />
             <Route path="payables" element={<Payables />} />
             <Route path="reconciliation" element={<Reconciliation />} />
+            <Route path="tax" element={<Tax />} />
+            <Route path="insights" element={<Insights />} />
+            <Route path="anomalies" element={<Anomalies />} />
+            <Route path="inbox" element={<Inbox />} />
+            <Route path="ask" element={<Assistant />} />
+            <Route path="accounting" element={<AccountingExport />} />
             <Route path="api" element={<ApiSettings />} />
             <Route path="billing" element={<Billing />} />
             <Route path="billing/return" element={<CheckoutReturn />} />

@@ -6,6 +6,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 from csv_util import rows_for
+from export_safety import xlsx_cell
 
 _SHEET_TITLES = {"invoice": "Invoice", "receipt": "Receipt", "statement": "Statement"}
 
@@ -22,8 +23,11 @@ def document_to_xlsx(doc_type: str, data: dict) -> bytes:
     for cell in ws[1]:
         cell.font = Font(bold=True)
 
-    for row in rows:
-        ws.append(["" if v is None else v for v in row])
+    # Cell by cell rather than `ws.append`, which turns any string starting
+    # with "=" into a live formula. Text from documents stays text.
+    for row_number, row in enumerate(rows, start=2):
+        for column_number, value in enumerate(row, start=1):
+            xlsx_cell(ws, row_number, column_number, value)
 
     # Reasonable auto-ish column widths based on header/content length.
     for col_idx, header in enumerate(headers, start=1):

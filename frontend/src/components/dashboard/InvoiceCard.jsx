@@ -31,6 +31,10 @@ import { ValidationPanel } from "@/components/dashboard/ValidationPanel";
 import { DuplicateWarning } from "@/components/dashboard/DuplicateWarning";
 import { CorrectionTrail } from "@/components/dashboard/CorrectionTrail";
 import { PoMatchPanel } from "@/components/dashboard/PoMatchPanel";
+import { InvoiceApproval } from "@/components/dashboard/InvoiceApproval";
+import { InvoiceTax } from "@/components/dashboard/InvoiceTax";
+import { InvoiceFlags } from "@/components/dashboard/InvoiceFlags";
+import { InvoiceCategory } from "@/components/dashboard/InvoiceCategory";
 
 /** True when at least one of `keys` has a value on `obj`. */
 function hasAny(obj, keys) {
@@ -303,6 +307,33 @@ export function InvoiceCard({ invoice: initial, extractionId, fileName, validati
           {poMatch !== null && extractionId && (
             <div className="mb-5">
               <PoMatchPanel extractionId={extractionId} />
+            </div>
+          )}
+          {/* After matching, because approval depends on it: an invoice that
+              disagrees with its order cannot be sent for approval, and the
+              reason is on the panel above. The component renders nothing
+              where no rule covers the invoice. */}
+          {extractionId && (
+            <div className="mb-5">
+              <InvoiceApproval extractionId={extractionId} />
+            </div>
+          )}
+          {/* Last of the three, because it answers the narrowest question:
+              given that this may be paid, how much actually goes to the
+              supplier. Renders nothing unless withholding applies or the VAT
+              disagrees with what the organization expects. */}
+          {extractionId && (
+            <div className="mb-5">
+              <InvoiceTax extractionId={extractionId} />
+            </div>
+          )}
+          {/* What the anomaly checks noticed about this invoice, and what kind
+              of spend it is. Both render nothing where there is nothing to say
+              or the plan does not include them. */}
+          {extractionId && (
+            <div className="mb-5 space-y-3">
+              <InvoiceFlags extractionId={extractionId} />
+              <InvoiceCategory extractionId={extractionId} />
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

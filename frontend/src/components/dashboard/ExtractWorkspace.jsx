@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
 import { AnimatePresence, motion } from "framer-motion";
@@ -19,6 +19,7 @@ import {
   MinusCircle,
   Receipt,
   Landmark,
+  Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ResultCard } from "@/components/dashboard/ResultCard";
@@ -86,6 +87,26 @@ export function ExtractWorkspace() {
     },
     [],
   );
+
+  // Shown only where there is a camera worth pointing at a piece of paper.
+  // Keyed on the pointer rather than the user agent: a touch device is the
+  // honest signal, and UA sniffing is wrong about tablets every few years.
+  const [handheld, setHandheld] = useState(false);
+  useEffect(() => {
+    try {
+      setHandheld(window.matchMedia("(pointer: coarse)").matches);
+    } catch {
+      // A browser without matchMedia simply does not get the camera button.
+    }
+  }, []);
+  const cameraRef = useRef(null);
+
+  function onCapture(event) {
+    const picked = Array.from(event.target.files ?? []);
+    // Cleared so photographing the same thing twice still fires a change.
+    event.target.value = "";
+    if (picked.length) onDrop(picked, []);
+  }
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     onDrop,
@@ -291,9 +312,37 @@ export function ExtractWorkspace() {
                       ? "Drag & drop one or more PDFs or images, or browse. Up to 10MB each."
                       : "Drag & drop a PDF or image, or browse to select. Up to 10MB."}
                   </p>
-                  <Button className="mt-6" onClick={open} disabled={blocked} type="button">
-                    <UploadCloud size={16} /> Choose file{canMulti ? "s" : ""}
-                  </Button>
+                  <div className="mt-6 flex w-full max-w-sm flex-col gap-2 sm:w-auto sm:flex-row sm:justify-center">
+                    <Button onClick={open} disabled={blocked} type="button">
+                      <UploadCloud size={16} /> Choose file{canMulti ? "s" : ""}
+                    </Button>
+                    {/* A photograph of a paper invoice is how most of this
+                        gets captured away from a desk, and it is one
+                        attribute away in a browser. `capture` lives on its
+                        own input rather than the dropzone's, so the Choose
+                        button still reaches the gallery and the file manager. */}
+                    {handheld && (
+                      <Button
+                        variant="secondary"
+                        type="button"
+                        disabled={blocked}
+                        onClick={() => cameraRef.current?.click()}
+                      >
+                        <Camera size={16} /> Take a photo
+                      </Button>
+                    )}
+                  </div>
+                  <input
+                    ref={cameraRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    multiple={canMulti}
+                    onChange={onCapture}
+                    className="hidden"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                  />
                   <div className="mt-5 flex items-center gap-3 text-xs text-slate-500">
                     <span className="rounded-md bg-white/[0.05] px-2 py-1">PDF</span>
                     <span className="rounded-md bg-white/[0.05] px-2 py-1">JPG</span>

@@ -8,12 +8,14 @@ not receive the key at all, rather than receiving it empty: a nulled field
 still confirms the details exist.
 """
 import logging
+from datetime import datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
+import bank_alerts
 from auth import api_or_login_required
 from extensions import db
-from models import Extraction, Supplier
+from models import Extraction, Supplier, SupplierBankChange, User
 from plans import PAYABLES, PAYABLES_FEATURE
 from roles import (
     SUPPLIER_BANK_READ,
@@ -25,6 +27,7 @@ from suppliers import (
     possible_duplicate_suppliers,
     supplier_stats,
 )
+from tax import ENTITY_TYPES
 from tenancy import (
     current_organization,
     has_permission,
@@ -52,6 +55,10 @@ EDITABLE = {
     "currency": "currency",
     "notes": "notes",
     "status": "status",
+    # Tax treatment (P2.9). Which withholding rate applies depends on the kind
+    # of entity being paid, and that is not on the invoice.
+    "taxEntityType": "tax_entity_type",
+    "withholdingExemptNote": "withholding_exempt_note",
 }
 
 BANK_FIELDS = {
@@ -62,6 +69,27 @@ BANK_FIELDS = {
     "swift": "bank_swift",
     "sortCode": "bank_sort_code",
 }
+
+
+def _user_label(user_id, cache=None):
+    if not user_id:
+        return None
+    if cache is not None and user_id in cache:
+        return cache[user_id]
+    user = User.query.filter_by(id=user_id).first()
+    label = (user.name or user.email) if user else None
+    if cache is not None:
+        cache[user_id] = label
+    return label
+
+
+def _supplier_names(rows) -> dict:
+    ids = {row.supplier_id for row in rows if row.supplier_id}
+    if not ids:
+        return {}
+    return {
+        s.id: s.name for s in Supplier.query.filter(Supplier.id.in_(ids)).all()
+    }
 
 
 def _can_see_bank() -> bool:
@@ -110,8 +138,18 @@ def _validate(data, supplier) -> dict:
         if payload_key == "status" and value not in ("active", "archived"):
             errors["status"] = "Status must be 'active' or 'archived'."
             continue
+        if payload_key == "taxEntityType" and value:
+            value = value.lower()
+            if value not in ENTITY_TYPES:
+                errors["taxEntityType"] = "Choose company or individual."
+                continue
 
         setattr(supplier, column, value or None)
+
+    # A boolean, so it cannot go through the loop above: `value or None` would
+    # turn False into None and NULL is not allowed on this column.
+    if "withholdingExempt" in data:
+        supplier.withholding_exempt = bool(data.get("withholdingExempt"))
 
     return errors
 
@@ -262,6 +300,7 @@ def update_supplier(sid):
 
     data = request.get_json(silent=True) or {}
     errors = _validate(data, supplier)
+    alerts = []
 
     if "bankDetails" in data:
         # Changing payment instructions is the single most abusable edit here,
@@ -273,15 +312,123 @@ def update_supplier(sid):
                 "code": "FORBIDDEN",
                 "required": SUPPLIER_BANK_READ,
             }), 403
+        # Snapshot BEFORE applying, so the alert can say what it changed from.
+        before = bank_alerts.snapshot(supplier)
         errors.update(_apply_bank(supplier, data))
+        if not errors:
+            # Recorded inside the same transaction as the change itself: a
+            # change without its alert row is the one case this feature
+            # exists to prevent.
+            alerts = bank_alerts.record(supplier, before, user_id=g.user.id)
 
     if errors:
+        db.session.rollback()
         return jsonify({"error": "Some details need fixing.", "fields": errors}), 400
 
     db.session.commit()
+
+    # Emailed after the commit, deliberately. A send is slow and can fail, and
+    # neither should be able to undo a change the user already made - the row
+    # is the record, the email is the courtesy. The sweep also picks up
+    # anything an earlier failure left unsent, including details a document
+    # filled in during an extraction.
+    if alerts:
+        organization = current_organization()
+        bank_alerts.notify_pending(
+            organization.id,
+            organization_name=getattr(organization, "name", None),
+        )
+
     return jsonify({
         "supplier": supplier.public(
             include_bank=_can_see_bank(), stats=supplier_stats(supplier)
+        ),
+        "bankChanges": [
+            row.public(changed_by=_user_label(row.changed_by_user_id))
+            for row in alerts
+        ],
+    })
+
+
+@supplier_bp.get("/bank-changes")
+@api_or_login_required
+@require_capability(PAYABLES, PAYABLES_FEATURE)
+@require_permission(SUPPLIER_BANK_READ)
+def list_bank_changes():
+    """Payment-detail changes nobody has acknowledged yet.
+
+    Behind the bank permission: the masked values still say which supplier's
+    details moved and roughly to what, and the people who need to see that
+    are the people trusted with payment details in the first place.
+    """
+    organization = current_organization()
+    rows = bank_alerts.pending(organization.id)
+    names = _supplier_names(rows)
+    cache = {}
+    return jsonify({
+        "changes": [
+            {
+                **row.public(changed_by=_user_label(row.changed_by_user_id, cache)),
+                "supplierName": names.get(row.supplier_id),
+            }
+            for row in rows
+        ]
+    })
+
+
+@supplier_bp.get("/<sid>/bank-changes")
+@api_or_login_required
+@require_capability(PAYABLES, PAYABLES_FEATURE)
+@require_permission(SUPPLIER_BANK_READ)
+def supplier_bank_changes(sid):
+    """The full history for one supplier, acknowledged or not.
+
+    Kept even after acknowledgement: "these details have changed four times
+    this year" is a different and more interesting fact than any one of the
+    four changes.
+    """
+    supplier = scoped(Supplier).filter(Supplier.id == sid).first()
+    if supplier is None:
+        return jsonify({"error": "Supplier not found."}), 404
+    cache = {}
+    rows = bank_alerts.history(supplier.id, supplier.organization_id)
+    return jsonify({
+        "changes": [
+            row.public(
+                changed_by=_user_label(row.changed_by_user_id, cache),
+                acknowledged_by=_user_label(row.acknowledged_by_user_id, cache),
+            )
+            for row in rows
+        ]
+    })
+
+
+@supplier_bp.post("/bank-changes/<change_id>/acknowledge")
+@api_or_login_required
+@require_capability(PAYABLES, PAYABLES_FEATURE)
+@require_permission(SUPPLIER_BANK_READ)
+def acknowledge_bank_change(change_id):
+    """Say "yes, we knew about this", with a name against it.
+
+    Not a dismiss. A control somebody can clear anonymously is a control that
+    becomes a habit, and the name is the only part that makes acknowledging it
+    mean anything.
+    """
+    row = (
+        scoped(SupplierBankChange)
+        .filter(SupplierBankChange.id == change_id)
+        .first()
+    )
+    if row is None:
+        return jsonify({"error": "That change was not found."}), 404
+    if row.acknowledged_at is None:
+        row.acknowledged_at = datetime.utcnow()
+        row.acknowledged_by_user_id = g.user.id
+        db.session.commit()
+    return jsonify({
+        "change": row.public(
+            changed_by=_user_label(row.changed_by_user_id),
+            acknowledged_by=_user_label(row.acknowledged_by_user_id),
         )
     })
 

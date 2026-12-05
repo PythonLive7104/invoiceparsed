@@ -21,8 +21,10 @@ from approvals import (
     cancel,
     chain_is_broken,
     find_rule,
+    invoice_facts,
     may_act_for,
     open_request_for,
+    order_facts,
     provide_information,
     record_reminder,
     reject,
@@ -47,7 +49,13 @@ from models import (
 )
 from money import as_json, money
 from plans import PAYABLES, PAYABLES_FEATURE
-from roles import APPROVALS_ACT, APPROVALS_READ, ORG_SETTINGS, is_valid_role
+from roles import (
+    APPROVALS_ACT,
+    APPROVALS_READ,
+    DOCUMENTS_WRITE,
+    ORG_SETTINGS,
+    is_valid_role,
+)
 from tenancy import (
     current_organization,
     has_permission,
@@ -134,16 +142,62 @@ def _detail(req: ApprovalRequest) -> dict:
     return {"approvalRequest": payload}
 
 
-def _facts_for_po(po: PurchaseOrder) -> dict:
-    return {
-        "amount": po.total,
-        "currency": po.currency,
-        "department": po.department,
-        "costCenter": po.cost_center,
-        "project": po.project,
-        "category": po.category,
-        "supplierId": po.supplier_id,
-    }
+# Both live in `approvals` now: the tax engine asks an invoice the same
+# question, and one copy of the rule is the only way both get the same answer.
+_facts_for_po = order_facts
+_facts_for_invoice = invoice_facts
+
+
+def invoice_blockers(record: Extraction) -> list[str]:
+    """Reasons this invoice must not go for approval yet.
+
+    The important one is P2.3's `blocked`: an invoice whose figures disagree
+    with its purchase order, and which nobody has accepted in writing, should
+    not reach an approver's queue at all. Sending it would ask them to
+    authorize a payment the system has already said must not be made, and
+    there is exactly one mechanism for overriding that - the matching
+    override, which is itself gated on `approvals:act`. Two ways to wave
+    through the same finding would be one too many.
+    """
+    reasons = []
+    try:
+        from documents import load_document
+        from po_matching import evaluate
+
+        comparison = evaluate(record, load_document(record) or {})
+        db.session.commit()
+        if comparison.get("blocked"):
+            blocking = [
+                finding["message"]
+                for finding in comparison.get("findings", [])
+                if finding.get("severity") == "blocking"
+            ]
+            reasons.extend(blocking[:5])
+    except Exception:
+        # A matching failure must not block approval outright: the invoice is
+        # real and somebody still has to decide about it.
+        logger.exception("could not evaluate matching for invoice %s", record.id)
+    return reasons
+
+
+def refresh_invoice_state(record: Extraction) -> None:
+    """Rewrite the cached approval state on one invoice. The single writer."""
+    req = open_request_for(
+        record.organization_id, ApprovalRule.INVOICE, record.id
+    )
+    if req is not None:
+        record.approval_state = ApprovalRequest.PENDING
+        return
+    latest = (
+        ApprovalRequest.query.filter_by(
+            organization_id=record.organization_id,
+            subject_type=ApprovalRule.INVOICE,
+            subject_id=record.id,
+        )
+        .order_by(ApprovalRequest.submitted_at.desc())
+        .first()
+    )
+    record.approval_state = latest.status if latest is not None else None
 
 
 # ─── Rules ───────────────────────────────────────────────────────────────────
@@ -517,9 +571,19 @@ def _apply_outcome(req: ApprovalRequest) -> None:
     not about what a purchase order's lifecycle permits, and a module that
     knows both is one that can only be tested through both.
     """
-    if req.subject_type != ApprovalRule.PURCHASE_ORDER:
-        return
     if req.status not in (ApprovalRequest.APPROVED, ApprovalRequest.REJECTED):
+        return
+
+    if req.subject_type == ApprovalRule.INVOICE:
+        record = Extraction.query.filter_by(
+            id=req.subject_id, organization_id=req.organization_id
+        ).first()
+        if record is not None:
+            refresh_invoice_state(record)
+            db.session.commit()
+        return
+
+    if req.subject_type != ApprovalRule.PURCHASE_ORDER:
         return
 
     po = PurchaseOrder.query.filter_by(
@@ -648,6 +712,141 @@ def _notify_approvers(req: ApprovalRequest, user_ids: list[str]) -> None:
             )
     except Exception:
         logger.exception("approval notification failed for request %s", req.id)
+
+
+# ─── Invoices ────────────────────────────────────────────────────────────────
+def _invoice(eid):
+    return (
+        scoped(Extraction)
+        .filter(
+            Extraction.id == eid,
+            Extraction.deleted_at.is_(None),
+            Extraction.doc_type == "invoice",
+            Extraction.status == "completed",
+        )
+        .first()
+    )
+
+
+@approval_bp.get("/invoices/<eid>")
+@api_or_login_required
+@require_capability(PAYABLES, PAYABLES_FEATURE)
+@require_permission(APPROVALS_READ)
+def invoice_approval(eid):
+    """Where one invoice stands with approval, and whether it can be sent."""
+    record = _invoice(eid)
+    if record is None:
+        return jsonify({"error": "Invoice not found."}), 404
+
+    req = open_request_for(record.organization_id, ApprovalRule.INVOICE, record.id)
+    rule = find_rule(record.organization_id, ApprovalRule.INVOICE,
+                     _facts_for_invoice(record))
+    db.session.commit()
+
+    blockers = invoice_blockers(record)
+    return jsonify({
+        "extractionId": record.id,
+        "state": record.approval_state,
+        "request": _detail(req)["approvalRequest"] if req is not None else None,
+        # Named even when it would not match, so somebody can see why an
+        # invoice needs two signatures and another needs none.
+        "rule": rule.public() if rule is not None else None,
+        "requiresApproval": rule is not None,
+        "blockers": blockers,
+        "canSubmit": (
+            req is None
+            and not blockers
+            and record.approval_state != ApprovalRequest.APPROVED
+        ),
+    })
+
+
+@approval_bp.post("/invoices/<eid>/submit")
+@api_or_login_required
+@require_capability(PAYABLES, PAYABLES_FEATURE)
+@require_permission(DOCUMENTS_WRITE)
+def submit_invoice(eid):
+    """Send an invoice for approval.
+
+    A deliberate act rather than something that happens on upload: most
+    documents a business processes do not need authorizing, and a queue that
+    fills with every scanned receipt is a queue people stop reading.
+
+    Gated on `documents:write` - submitting is accounts-payable work, and
+    deciding is what needs `approvals:act`.
+    """
+    record = _invoice(eid)
+    if record is None:
+        return jsonify({"error": "Invoice not found."}), 404
+
+    if record.approval_state == ApprovalRequest.APPROVED:
+        return jsonify({"error": "This invoice has already been approved.",
+                        "code": "ALREADY_APPROVED"}), 409
+
+    existing = open_request_for(record.organization_id, ApprovalRule.INVOICE,
+                                record.id)
+    if existing is not None:
+        return jsonify({"error": "This invoice is already awaiting approval.",
+                        "code": "ALREADY_SUBMITTED",
+                        "approvalRequestId": existing.id}), 409
+
+    blockers = invoice_blockers(record)
+    if blockers:
+        return jsonify({
+            "error": "This invoice does not match its purchase order. Resolve "
+                     "the discrepancies, or accept them on the matching "
+                     "screen, before sending it for approval.",
+            "code": "BLOCKED_BY_MATCHING",
+            "blockers": blockers,
+        }), 409
+
+    req = start_request(
+        organization_id=record.organization_id,
+        subject_type=ApprovalRule.INVOICE,
+        subject_id=record.id,
+        facts=_facts_for_invoice(record),
+        user_id=g.user.id,
+    )
+    if req is None:
+        return jsonify({
+            "error": "No approval rule covers this invoice, so it does not "
+                     "need one.",
+            "code": "NO_RULE",
+        }), 409
+
+    refresh_invoice_state(record)
+    db.session.commit()
+    return jsonify(_detail(req)), 201
+
+
+@approval_bp.post("/invoices/<eid>/withdraw")
+@api_or_login_required
+@require_capability(PAYABLES, PAYABLES_FEATURE)
+@require_permission(DOCUMENTS_WRITE)
+def withdraw_invoice(eid):
+    """Pull an invoice back out of approval - submitted in error, or
+    superseded by a credit note."""
+    record = _invoice(eid)
+    if record is None:
+        return jsonify({"error": "Invoice not found."}), 404
+
+    req = open_request_for(record.organization_id, ApprovalRule.INVOICE,
+                           record.id)
+    if req is None:
+        return jsonify({"error": "This invoice is not awaiting approval.",
+                        "code": "NOT_SUBMITTED"}), 409
+
+    body = request.get_json(silent=True) or {}
+    try:
+        cancel(req, g.user.id,
+               reason=(body.get("reason") or "").strip()[:MAX_COMMENT] or None)
+    except ApprovalError as exc:
+        db.session.rollback()
+        return jsonify({"error": exc.message, "code": exc.code}), 409
+
+    refresh_invoice_state(record)
+    db.session.commit()
+    return jsonify(_detail(req))
 
 
 # ─── Delegation ──────────────────────────────────────────────────────────────

@@ -7,6 +7,8 @@ builders are shared with the Excel (.xlsx) exporter (xlsx_util.py).
 import csv
 import io
 
+from export_safety import csv_row
+
 # QuickBooks bill-import terminology (Vendor, Bill No, Bill Date, Terms) so the
 # file maps cleanly on import, with the fields QuickBooks does not model added
 # alongside. Columns are grouped by subject - vendor, document, customer, line,
@@ -110,7 +112,9 @@ def _to_csv(headers, rows) -> str:
     writer = csv.writer(out)
     writer.writerow(headers)
     for row in rows:
-        writer.writerow(["" if v is None else v for v in row])
+        # Text in these rows comes out of documents anybody can upload, so a
+        # cell that would be read as a formula is defused (export_safety).
+        writer.writerow(csv_row(row))
     return out.getvalue()
 
 

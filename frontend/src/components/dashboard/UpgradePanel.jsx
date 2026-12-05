@@ -61,7 +61,9 @@ export function UpgradePanel({
 
       <p className="mt-5 text-xs text-slate-500">
         Extraction, history and exports are unaffected by your plan's payables
-        setting — this covers suppliers, purchase orders and invoice matching only.
+        setting. This covers accounts payable only: suppliers, purchase orders,
+        deliveries, invoice matching, approvals, payment tracking and bank
+        reconciliation.
       </p>
     </div>
   );
@@ -122,6 +124,72 @@ export const PAYABLES_COPY = {
       "Matched on reference, amount and date, with the rest suggested",
       "Importing the same statement twice is counted, not duplicated",
       "Bank charges set aside with a reason, so unmatched stays a short list",
+    ],
+  },
+  accounting: {
+    title: "Exporting to accounting software is a Pro feature",
+    blurb:
+      "Produce bills, payments and supplier files for QuickBooks, Xero, Zoho Books or your accountant — each one tracked, so nothing goes in twice.",
+    points: [
+      "Only invoices that are ready go in: approved, matched to their order, not disputed",
+      "Every bill balances to the cent, with any gap shown as a labelled adjustment line",
+      "An invoice can be in only one file at a time, enforced by the database",
+      "Check a file against your accounting software's own report to catch rows an import dropped",
+    ],
+  },
+  assistant: {
+    title: "The financial assistant is a Pro feature",
+    blurb:
+      "Ask about what you owe, who you spend with and what is late, in plain English — answered from your own records.",
+    points: [
+      "Every figure is totalled by the database; the assistant cannot make one up",
+      "It picks one of a fixed set of reports and shows you which, with the parameters it used",
+      "It can never see or return supplier payment details",
+      "Every question is recorded, with who asked it",
+    ],
+  },
+  inbox: {
+    title: "The invoice inbox is a Pro feature",
+    blurb:
+      "Give suppliers an address to email invoices to. Anything from a sender you have approved goes straight into extraction.",
+    points: [
+      "An unguessable per-organization address, replaceable if it leaks",
+      "An allow-list by address or whole domain, so a leaked address costs a held message rather than an open upload endpoint",
+      "Everything that arrives is recorded, including what was refused — for when a supplier says they sent it",
+      "Each attachment becomes its own invoice, through the same pipeline as an upload",
+    ],
+  },
+  anomalies: {
+    title: "Anomaly checks are a Pro feature",
+    blurb:
+      "Eleven rules over your own data, each one a query you can read and argue with. No model guesses at your invoices.",
+    points: [
+      "Duplicates, repeated invoice numbers, and invoices that disagree with their order",
+      "Payment details changed without anybody acknowledging it",
+      "Amounts far outside a supplier's own history — only once there is history to compare against",
+      "Overpayments, payments against rejected invoices, and withheld tax past its remittance date",
+    ],
+  },
+  insights: {
+    title: "Insights are a Pro feature",
+    blurb:
+      "Where the money went, and what is still owed — totalled by the database, not estimated.",
+    points: [
+      "Invoiced value by month, supplier, department, cost centre, category and project",
+      "Ageing bands: not yet due, 1–30, 31–60, 61–90 and over 90 days late",
+      "What falls due in the next 7 and 30 days, kept apart from what is already late",
+      "VAT charged to you and tax you withheld, per currency and never summed across them",
+    ],
+  },
+  tax: {
+    title: "Tax and withholding are a Pro feature",
+    blurb:
+      "Check the VAT a supplier charged, deduct withholding tax at source, and keep track of what you still owe the revenue authority.",
+    points: [
+      "Withholding rules by rate, supplier type, category and minimum amount",
+      "An invoice with 5% withheld settles at 95% paid, rather than chasing a balance nobody is owed",
+      "Deducting settles the supplier; remitting is tracked as the separate obligation it is",
+      "A deadline-aged list of tax withheld but not yet paid over",
     ],
   },
   matching: {
