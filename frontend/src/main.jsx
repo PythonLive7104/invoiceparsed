@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import * as Sentry from "@sentry/react";
 import { AuthProvider } from "@/lib/auth.jsx";
+import "@/lib/install";
 import { initAnalytics } from "@/lib/analytics";
 import App from "./App.jsx";
 import "./index.css";

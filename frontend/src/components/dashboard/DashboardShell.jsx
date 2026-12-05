@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Smartphone } from "lucide-react";
+import { promptInstall, useInstall } from "@/lib/install";
 import {
   LayoutDashboard,
   History,
@@ -134,6 +136,8 @@ export default function DashboardShell() {
         ))}
       </nav>
 
+      <InstallLink />
+
       <div className="px-3 pb-3">
         <UsageMeter usage={usage} compact />
       </div>
@@ -202,6 +206,27 @@ export default function DashboardShell() {
           <Outlet />
         </div>
       </div>
+    </div>
+  );
+}
+
+
+// Always reachable, unlike the banner: one tap when the browser allows it,
+// otherwise it opens Settings where the steps for this device are written out.
+function InstallLink() {
+  const status = useInstall();
+  const navigate = useNavigate();
+  if (status === "installed") return null;
+  return (
+    <div className="px-3 pb-2">
+      <button
+        type="button"
+        onClick={() => (status === "ready" ? promptInstall() : navigate("/dashboard/settings"))}
+        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-white/[0.04] hover:text-white"
+      >
+        <Smartphone size={17} />
+        Install app
+      </button>
     </div>
   );
 }

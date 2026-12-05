@@ -13,7 +13,9 @@ import {
   Globe,
   Coins,
   Receipt,
+  Smartphone,
 } from "lucide-react";
+import { promptInstall, useInstall } from "@/lib/install";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -46,6 +48,7 @@ export default function Settings() {
       <ProfileCard />
       <PasswordCard hasPassword={user?.hasPassword} />
       <PlanCard />
+      <InstallCard />
       <DangerZone />
     </div>
   );
@@ -426,6 +429,38 @@ function PasswordCard({ hasPassword }) {
           {hasPassword ? "Update password" : "Set password"}
         </Button>
       </form>
+    </Card>
+  );
+}
+
+function InstallCard() {
+  const status = useInstall();
+  return (
+    <Card
+      icon={Smartphone}
+      title="Install the app"
+      description="Keep InvoiceParsed on your home screen. It opens full screen from an icon, like an app, with the same account and nothing to download."
+    >
+      {status === "ready" && (
+        <Button type="button" onClick={promptInstall}>
+          Install
+        </Button>
+      )}
+      {status === "installed" && (
+        <p className="text-sm text-emerald-300">InvoiceParsed is installed on this device.</p>
+      )}
+      {status === "ios" && (
+        <p className="text-sm text-slate-300">
+          On iPhone or iPad: tap the Share button in Safari, then{" "}
+          <b className="font-medium text-white">Add to Home Screen</b>.
+        </p>
+      )}
+      {status === "unavailable" && (
+        <p className="text-sm text-slate-400">
+          This browser does not offer installing. Open InvoiceParsed in Chrome, Edge or Safari
+          on your phone or computer to add it to your home screen.
+        </p>
+      )}
     </Card>
   );
 }
