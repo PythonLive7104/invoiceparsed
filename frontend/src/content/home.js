@@ -14,19 +14,19 @@
 // as the way in, and ANSWER spells out the whole cycle for answer engines.
 
 export const HERO = {
-  eyebrow: "AI accounts payable — extract, match, approve, pay",
+  eyebrow: "AI invoice extraction — no templates, no setup",
   // Title is split so the React Hero can style the highlight, while the
   // prerenderer can emit a plain <h1> with the same words.
   title: {
-    lead: "Every invoice ",
-    highlight: "read, checked and approved",
-    tail: " before you pay it.",
+    lead: "Turn any invoice into ",
+    highlight: "clean, structured data",
+    tail: " in seconds.",
   },
   subhead:
-    "InvoiceParsed is accounts payable for growing businesses. Drop in a PDF or a photo and AI pulls out every field in seconds — then it matches the invoice against your purchase order and your delivery, routes it to whoever has to sign off, and tracks what you have paid against your bank statement. Start free.",
+    "Drop in a PDF or a photo and AI pulls out the vendor, dates, line items, tax and totals, with a confidence score on every field. Export to Excel, CSV or JSON. When you are ready, the same record carries on into matching, approval and payment.",
   primaryCta: { label: "Extract your first invoice", to: "/signup" },
-  secondaryCta: { label: "See the whole cycle", href: "#payables" },
-  trust: ["< 5 sec average", "95%+ accuracy", "No credit card · 5 free invoices"],
+  secondaryCta: { label: "See what comes next", href: "#payables" },
+  trust: ["< 5 sec average", "Confidence score on every field", "No credit card · 5 free invoices"],
 };
 
 // Answer-first paragraph for AEO (answer engines / featured snippets). Kept
@@ -36,13 +36,13 @@ export const ANSWER =
 
 export const STATS = [
   ["5 sec", "Avg. extraction"],
-  ["95%+", "Field accuracy"],
+  ["0", "Templates to build"],
   ["3-way", "Order ↔ delivery ↔ invoice"],
   ["8 roles", "Separation of duties"],
 ];
 
 export const FEATURES = [
-  { icon: "ScanLine", title: "Field-perfect extraction", desc: "Vendor, invoice number, dates, line items, subtotal, tax and total — every field, captured accurately." },
+  { icon: "ScanLine", title: "Every field, scored", desc: "Vendor, invoice number, dates, line items, subtotal, tax and total — each with a confidence score, so you review only what the AI was unsure about." },
   { icon: "Layers", title: "PDF & image, any layout", desc: "Upload PDFs or photos. Handles messy scans, multi-page invoices and unusual layouts." },
   { icon: "FileJson", title: "Excel, CSV & JSON export", desc: "One click to an Excel (.xlsx) workbook, a QuickBooks-compatible CSV, or a strict JSON payload — straight into your accounting software." },
   { icon: "Clock", title: "Seconds, not hours", desc: "What took a bookkeeper 6 hours a week now happens the moment you drop a file." },
@@ -135,7 +135,7 @@ export const REPORTING = {
     {
       icon: "ShieldAlert",
       title: "What looks wrong",
-      desc: "Eleven checks over your own records: duplicates, an invoice number billed twice, figures that disagree with the order, payment details changed without anybody acknowledging it, an amount far outside what a supplier usually charges, money paid against a rejected invoice, tax withheld but not remitted. Each one shows the figures it fired on, and nothing is ever called fraud — most have an ordinary explanation, and the point is that somebody gives it before the money goes out.",
+      desc: "Eleven rule-based checks, including duplicates, figures that disagree with the order, changed supplier bank details, unusual amounts, overpayments and unremitted tax. Each shows the figures it fired on. Nothing is ever called fraud.",
     },
     {
       icon: "Sparkles",

@@ -86,7 +86,7 @@ export function Hero() {
               <Zap size={15} className="text-accent-violet" /> &lt; 5 sec average
             </span>
             <span className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> 95%+ accuracy
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Confidence score on every field
             </span>
             <span>No credit card · 5 free invoices</span>
           </motion.div>

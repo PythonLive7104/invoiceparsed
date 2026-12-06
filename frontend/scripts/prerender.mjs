@@ -76,7 +76,13 @@ function faqHtml(faqs) {
   if (!faqs?.length) return "";
   return (
     `<section><h2>Frequently asked questions</h2>` +
-    faqs.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("") +
+    faqs
+      .map(
+        (f) =>
+          `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>` +
+          (f.items?.length ? `<ul>${f.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""),
+      )
+      .join("") +
     `</section>`
   );
 }

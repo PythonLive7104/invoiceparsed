@@ -49,7 +49,16 @@ export function FaqSection({ faqs = [], title = "Frequently asked questions", em
                   isOpen ? "grid-rows-[1fr] pb-4" : "grid-rows-[0fr]",
                 )}
               >
-                <div className="min-h-0 leading-relaxed">{item.a}</div>
+                <div className="min-h-0 leading-relaxed">
+                  {item.a}
+                  {item.items?.length > 0 && (
+                    <ul className="mt-3 list-disc space-y-1 pl-5">
+                      {item.items.map((entry) => (
+                        <li key={entry}>{entry}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </dd>
             </div>
           );

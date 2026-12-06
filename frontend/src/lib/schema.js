@@ -89,15 +89,24 @@ export function softwareApplicationSchema({ rating = null } = {}) {
   };
 }
 
-/** FAQPage — from an array of { q, a }. */
+/**
+ * Plain-text answer for an FAQ entry. An entry may carry an optional `items`
+ * list (rendered as bullets on the page); the structured data must match what
+ * is visible, so the items are folded into the text here.
+ */
+export function faqAnswerText({ a, items }) {
+  return items?.length ? `${a} ${items.join("; ")}.` : a;
+}
+
+/** FAQPage — from an array of { q, a, items? }. */
 export function faqPageSchema(faqs = []) {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: faqs.map(({ q, a }) => ({
+    mainEntity: faqs.map((f) => ({
       "@type": "Question",
-      name: q,
-      acceptedAnswer: { "@type": "Answer", text: a },
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: faqAnswerText(f) },
     })),
   };
 }
