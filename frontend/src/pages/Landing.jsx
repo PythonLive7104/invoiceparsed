@@ -503,16 +503,6 @@ export default function Landing() {
                 />
               </a>
               <a
-                href="https://www.shipit.buzz/products/invoiceparsed?ref=badge"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <img
-                  src="https://www.shipit.buzz/api/products/invoiceparsed/badge?theme=light"
-                  alt="Featured on Shipit"
-                />
-              </a>
-              <a
                 href="https://www.spotlitely.com/l/invoiceparsed-ai"
                 target="_blank"
                 rel="noopener noreferrer"
