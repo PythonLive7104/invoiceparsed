@@ -129,7 +129,7 @@ These are the reasons the phase ordering below looks the way it does.
 - Uploaded originals are kept forever (unbounded disk growth, no retention policy).
 - `/extractions` is capped at 300 rows with no pagination.
 - 23 uses of deprecated `datetime.utcnow()`; 29 of legacy `Model.query.get()`.
-- No React error boundary, though `@sentry/react` is installed.
+- ~~No React error boundary~~ — done: `Sentry.ErrorBoundary` with a fallback screen wraps the app in `main.jsx`.
 - No CI and no linting.
 - `frontend/.env` is committed to the repository.
 
