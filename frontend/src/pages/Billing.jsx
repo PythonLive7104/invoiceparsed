@@ -1,5 +1,6 @@
 import { BillingPlans } from "@/components/dashboard/BillingPlans";
 import { PaymentHistory } from "@/components/dashboard/PaymentHistory";
+import { SubscriptionCard } from "@/components/dashboard/SubscriptionCard";
 import { UsageMeter } from "@/components/dashboard/UsageMeter";
 import { useAuth } from "@/lib/auth.jsx";
 
@@ -19,6 +20,8 @@ export default function Billing() {
       <div className="max-w-md">
         <UsageMeter usage={usage} />
       </div>
+
+      <SubscriptionCard />
 
       <BillingPlans />
 

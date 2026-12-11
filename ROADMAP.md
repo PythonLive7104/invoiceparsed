@@ -606,8 +606,9 @@ an integer of minor units to `Numeric(18, 4)`, with the migration converting
 existing rows.
 
 *Still to do:* plan *tiers* themselves (enterprise, per-seat, usage dimensions)
-are untouched — only the provider changed. No cancel button in the UI yet,
-though the endpoint exists. Sandbox verification against the real Bachs API has
+are untouched — only the provider changed. The cancel button is done
+(`SubscriptionCard` on the billing page: confirm step, cancels at period end,
+shows the end date afterwards, hidden without `billing:manage`). Sandbox verification against the real Bachs API has
 not been run.
 
 
