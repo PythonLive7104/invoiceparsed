@@ -18,6 +18,7 @@ from auth import login_required
 from extensions import db
 from models import Extraction, OrganizationMembership, User
 from plans import PLANS
+from retention import validate_days
 from roles import (
     APPROVALS_READ,
     MEMBERS_READ,
@@ -176,6 +177,13 @@ def update_current():
     if "taxId" in data:
         tax_id = (data.get("taxId") or "").strip()
         organization.tax_id = tax_id[:60] or None
+
+    if "documentRetentionDays" in data:
+        days, problem = validate_days(data.get("documentRetentionDays"))
+        if problem:
+            errors["documentRetentionDays"] = problem
+        else:
+            organization.document_retention_days = days
 
     if errors:
         return jsonify({"error": "Some details need fixing.", "fields": errors}), 400

@@ -116,6 +116,20 @@ def main() -> int:
             logger.warning("swept %d extraction(s) abandoned by a previous "
                            "worker", swept)
 
+    # Expired originals, for every organization with a retention policy. The
+    # on-read trigger covers organizations people are looking at; this covers
+    # the ones nobody has opened since the policy took effect.
+    from retention import purge_all
+
+    with app.app_context():
+        try:
+            removed = purge_all()
+            if removed:
+                logger.info("retention removed originals for %d document(s)", removed)
+        except Exception:
+            # Housekeeping must never stop the worker from taking work.
+            logger.exception("retention purge failed at startup")
+
     queues = [Queue(name, connection=connection) for name in names]
 
     worker = ResilientWorker(queues, connection=connection)

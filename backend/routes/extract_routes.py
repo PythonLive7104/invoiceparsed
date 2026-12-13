@@ -35,6 +35,7 @@ from models import (
 from money import as_json, to_decimal
 from plans import PAYABLES, plan_allows
 from po_matching import evaluate
+from retention import purge_if_due
 from roles import DOCUMENTS_EXPORT, DOCUMENTS_WRITE
 from tenancy import current_organization, require_permission, scoped
 from usage import usage_for
@@ -698,6 +699,10 @@ def list_extractions():
     """
     if sweep_stuck():
         db.session.commit()
+    # Same reasoning as the sweep: no scheduler, so retention runs when somebody
+    # looks. Throttled to once an hour per organization.
+    if purge_if_due(current_organization()):
+        db.session.commit()
     args = request.args
     query = _apply_history_filters(
         scoped(Extraction).filter(Extraction.deleted_at.is_(None)), args
@@ -871,7 +876,12 @@ def list_extraction_files(eid):
     row = scoped(Extraction).filter(Extraction.id == eid, Extraction.deleted_at.is_(None)).first()
     if row is None:
         return jsonify({"error": "Extraction not found."}), 404
-    return jsonify({"files": list_files(eid)})
+    return jsonify({
+        "files": list_files(eid),
+        # Lets the viewer say "removed under your retention policy" rather than
+        # the misleading "no original was stored".
+        "purged": row.files_purged_at is not None,
+    })
 
 
 @extract_bp.get("/extractions/<eid>/file/<int:index>")

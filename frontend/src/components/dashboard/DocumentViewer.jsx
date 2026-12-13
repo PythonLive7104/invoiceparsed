@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 /** Renders the stored original file(s) for an extraction, fetched with auth. */
 export function DocumentViewer({ extractionId }) {
   const [files, setFiles] = useState(null);
+  const [purged, setPurged] = useState(false);
   const [idx, setIdx] = useState(0);
   const [url, setUrl] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -15,7 +16,11 @@ export function DocumentViewer({ extractionId }) {
     let active = true;
     api
       .get(`/api/extractions/${extractionId}/files`)
-      .then(({ data }) => active && setFiles(data.files || []))
+      .then(({ data }) => {
+        if (!active) return;
+        setFiles(data.files || []);
+        setPurged(!!data.purged);
+      })
       .catch(() => active && setError(true));
     return () => {
       active = false;
@@ -66,7 +71,9 @@ export function DocumentViewer({ extractionId }) {
   if (files.length === 0) {
     return (
       <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-6 text-center text-sm text-slate-500">
-        No original document stored for this extraction.
+        {purged
+          ? "The original file was removed under your organization's retention policy. The extracted data is unchanged."
+          : "No original document stored for this extraction."}
       </div>
     );
   }

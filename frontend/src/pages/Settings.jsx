@@ -45,6 +45,7 @@ export default function Settings() {
           kind of spend it is. */}
       <ValidationSettings />
       <CategoryRules />
+      <RetentionCard />
       <ProfileCard />
       <PasswordCard hasPassword={user?.hasPassword} />
       <SessionsCard />
@@ -306,6 +307,108 @@ function OrganizationCard() {
   );
 }
 
+
+const RETENTION_OPTIONS = [
+  ["", "Keep originals forever"],
+  ["90", "Remove after 90 days"],
+  ["180", "Remove after 6 months"],
+  ["365", "Remove after 1 year"],
+  ["730", "Remove after 2 years"],
+  ["2555", "Remove after 7 years"],
+];
+
+function RetentionCard() {
+  const { can } = useAuth();
+  const editable = can(PERMISSIONS.organizationSettings);
+  const [value, setValue] = useState(null); // null until loaded
+  const [saved, setSaved] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [ok, setOk] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    api
+      .get("/api/organizations/current")
+      .then(({ data }) => {
+        const days = data.organization?.documentRetentionDays;
+        const v = days ? String(days) : "";
+        setValue(v);
+        setSaved(v);
+      })
+      .catch(() => {});
+  }, []);
+
+  if (value === null) return null;
+
+  // A value set through the API that is not one of the presets still has to be
+  // shown truthfully rather than silently displayed as something else.
+  const options = RETENTION_OPTIONS.some(([v]) => v === value)
+    ? RETENTION_OPTIONS
+    : [...RETENTION_OPTIONS, [value, `Remove after ${value} days`]];
+
+  async function onSave() {
+    setOk(false);
+    setError(null);
+    setLoading(true);
+    try {
+      await api.patch("/api/organizations/current", {
+        documentRetentionDays: value === "" ? null : Number(value),
+      });
+      setSaved(value);
+      setOk(true);
+    } catch (err) {
+      setError(
+        err?.response?.data?.fields?.documentRetentionDays ||
+          apiError(err, "Couldn't save the retention setting."),
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Card
+      icon={ShieldAlert}
+      title="Document retention"
+      description="How long the original uploaded files are kept. Only the files are removed: extracted data, corrections, approvals and payments stay, and removed originals can't be recovered."
+    >
+      <div className="space-y-4">
+        <select
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setOk(false);
+          }}
+          disabled={!editable}
+          aria-label="Document retention"
+          className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white disabled:opacity-60"
+        >
+          {options.map(([v, label]) => (
+            <option key={v} value={v} className="bg-ink-950">
+              {label}
+            </option>
+          ))}
+        </select>
+        {value !== "" && (
+          <p className="text-sm text-amber-300">
+            Originals older than this are deleted automatically, including existing ones the next
+            time the policy runs.
+          </p>
+        )}
+        <Notice kind="ok">{ok && "Retention setting saved."}</Notice>
+        <Notice kind="err">{error}</Notice>
+        {editable ? (
+          <Button type="button" onClick={onSave} disabled={loading || value === saved}>
+            {loading && <Loader2 size={16} className="animate-spin" />}
+            Save
+          </Button>
+        ) : (
+          <p className="text-sm text-slate-500">Only an administrator can change this.</p>
+        )}
+      </div>
+    </Card>
+  );
+}
 
 function ProfileCard() {
   const { user, updateProfile } = useAuth();

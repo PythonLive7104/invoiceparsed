@@ -85,6 +85,11 @@ class Config:
     DEMO_FREE_EXTRACTIONS = int(os.getenv("DEMO_FREE_EXTRACTIONS", "1"))
     # Unclaimed demo results (and their uploaded files) are purged after this long.
     DEMO_RETENTION_HOURS = int(os.getenv("DEMO_RETENTION_HOURS", "24"))
+    # Platform-wide default for how long uploaded ORIGINALS are kept, in days,
+    # for organizations that have not chosen their own. Unset means keep forever,
+    # which is the behaviour before retention existed. Extracted data and the
+    # audit trail are never purged by this - only the stored files.
+    DEFAULT_RETENTION_DAYS = int(os.getenv("DEFAULT_RETENTION_DAYS", "0")) or None
     # Burst limit on the demo endpoint, on top of the per-IP cap above.
     RATELIMIT_DEMO = os.getenv("RATELIMIT_DEMO", "6 per hour")
 

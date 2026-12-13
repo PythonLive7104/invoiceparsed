@@ -56,6 +56,12 @@ class Organization(db.Model):
     # this", which is genuinely a preference and cannot be derived.
     onboarding_dismissed_at = db.Column(db.DateTime, nullable=True)
 
+    # How long uploaded originals are kept, in days. NULL means "no choice made":
+    # the platform default applies (Config.DEFAULT_RETENTION_DAYS, itself
+    # keep-forever when unset). Only the stored files go; extracted data, the
+    # correction trail and every financial record stay. See retention.py.
+    document_retention_days = db.Column(db.Integer, nullable=True)
+
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     memberships = db.relationship(
@@ -73,6 +79,7 @@ class Organization(db.Model):
             "taxId": self.tax_id,
             "currency": self.currency,
             "onboardingDismissed": self.onboarding_dismissed_at is not None,
+            "documentRetentionDays": self.document_retention_days,
             "createdAt": self.created_at.isoformat() + "Z" if self.created_at else None,
         }
 
@@ -339,6 +346,10 @@ class Extraction(db.Model):
     # files are removed, but the row is kept so it still counts toward monthly
     # usage (deleting history must not reset a plan/statement quota).
     deleted_at = db.Column(db.DateTime, nullable=True, index=True)
+    # Set when the stored original was removed by the retention policy. Lets the
+    # viewer say "removed under your retention policy" instead of the misleading
+    # "no original stored", and makes the purge idempotent.
+    files_purged_at = db.Column(db.DateTime, nullable=True, index=True)
 
     def list_item(self, uploader=None, duplicate_count=0) -> dict:
         """Row shape for the history list.
