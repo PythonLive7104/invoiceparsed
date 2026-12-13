@@ -129,7 +129,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   const changePassword = useCallback(async (currentPassword, newPassword) => {
-    await api.post("/api/auth/change-password", { currentPassword, newPassword });
+    const { data } = await api.post("/api/auth/change-password", { currentPassword, newPassword });
+    // Other sessions are revoked server-side; keep this one alive.
+    if (data?.token) setToken(data.token);
   }, []);
 
   const logout = useCallback(() => {

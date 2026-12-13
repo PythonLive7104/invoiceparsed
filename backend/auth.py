@@ -44,6 +44,7 @@ def issue_token(user: User) -> str:
     payload = {
         "sub": user.id,
         "email": user.email,
+        "tv": user.token_version or 0,
         "iat": now,
         "exp": now + timedelta(days=current_app.config["JWT_EXP_DAYS"]),
         "iss": "invoiceparsed",
@@ -191,7 +192,20 @@ def _user_from_jwt() -> User | None:
     payload = decode_token(token)
     if not payload:
         return None
-    return User.query.get(payload.get("sub"))
+    user = User.query.get(payload.get("sub"))
+    if user is None:
+        return None
+    # A token without "tv" predates revocation and counts as version 0, so
+    # sessions survive the deploy that introduced this. A password change bumps
+    # the column and every older token stops working.
+    if payload.get("tv", 0) != (user.token_version or 0):
+        return None
+    return user
+
+
+def revoke_sessions(user: User) -> None:
+    """Invalidate every JWT issued so far for this user. Caller commits."""
+    user.token_version = (user.token_version or 0) + 1
 
 
 # ─── API keys ──────────────────────────────────────────────────────────────

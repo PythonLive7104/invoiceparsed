@@ -11,6 +11,7 @@ from auth import (
     issue_token,
     issue_verify_token,
     login_required,
+    revoke_sessions,
     verify_google_token,
     verify_password,
     verify_reset_token,
@@ -258,6 +259,9 @@ def reset_password():
     user.password_hash = hash_password(password)
     # Completing a reset proves they control the inbox, so treat it as verified.
     user.email_verified = True
+    # A reset usually means somebody else may have the old credentials, so every
+    # session opened under them has to die, not just the password.
+    revoke_sessions(user)
     db.session.commit()
 
     # Log them straight in.
@@ -349,8 +353,20 @@ def change_password():
         return jsonify({"error": "Your current password is incorrect."}), 400
 
     user.password_hash = hash_password(new)
+    # Sign out every other device, and hand this one a fresh token so the person
+    # changing their password is not logged out by doing so.
+    revoke_sessions(user)
     db.session.commit()
-    return jsonify({"success": True})
+    return jsonify({"success": True, "token": issue_token(user)})
+
+
+@auth_bp.post("/logout-all")
+@login_required
+def logout_all():
+    """Sign out everywhere: revoke every token issued so far, keep this one."""
+    revoke_sessions(g.user)
+    db.session.commit()
+    return jsonify({"success": True, "token": issue_token(g.user)})
 
 
 @auth_bp.delete("/account")

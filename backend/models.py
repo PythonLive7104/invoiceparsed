@@ -124,6 +124,10 @@ class User(db.Model):
     # Email/password accounts must confirm via emailed link before they get a
     # session. Google accounts are verified by Google, so they start True.
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
+    # Session generation. Every JWT carries the value it was issued under and is
+    # refused once it no longer matches, so bumping this signs the account out
+    # everywhere (password change/reset, "sign out everywhere").
+    token_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     extractions = db.relationship(
