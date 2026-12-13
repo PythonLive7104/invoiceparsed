@@ -8,7 +8,6 @@ not receive the key at all, rather than receiving it empty: a nulled field
 still confirms the details exist.
 """
 import logging
-from datetime import datetime
 
 from flask import Blueprint, g, jsonify, request
 
@@ -35,6 +34,7 @@ from tenancy import (
     require_permission,
     scoped,
 )
+from timeutil import utcnow
 
 supplier_bp = Blueprint("suppliers", __name__, url_prefix="/api/suppliers")
 logger = logging.getLogger(__name__)
@@ -422,7 +422,7 @@ def acknowledge_bank_change(change_id):
     if row is None:
         return jsonify({"error": "That change was not found."}), 404
     if row.acknowledged_at is None:
-        row.acknowledged_at = datetime.utcnow()
+        row.acknowledged_at = utcnow()
         row.acknowledged_by_user_id = g.user.id
         db.session.commit()
     return jsonify({

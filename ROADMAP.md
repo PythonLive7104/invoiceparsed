@@ -127,7 +127,7 @@ These are the reasons the phase ordering below looks the way it does.
 
 - ~~JWTs cannot be revoked~~ — done: per-user `token_version`; password change/reset and `POST /api/auth/logout-all` revoke every session.
 - ~~Uploaded originals kept forever~~ — done: per-organization retention (`retention.py`), files only, default keep, 30-day floor.
-- `/extractions` is capped at 300 rows with no pagination.
+- ~~`/extractions` capped at 300 rows~~ — done in P1.5 (server-side pagination).
 - 23 uses of deprecated `datetime.utcnow()`; 29 of legacy `Model.query.get()`.
 - ~~No React error boundary~~ — done: `Sentry.ErrorBoundary` with a fallback screen wraps the app in `main.jsx`.
 - No CI and no linting.

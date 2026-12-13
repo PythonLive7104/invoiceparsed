@@ -45,7 +45,6 @@ with a single writer (`recompute_invoiced`) rather than a running total that
 can drift out of step with the documents it claims to summarize.
 """
 import re
-from datetime import datetime
 from decimal import Decimal
 
 from documents import load_document
@@ -60,6 +59,7 @@ from models import (
     PurchaseOrder,
 )
 from money import as_json, money, money_sum, rate, to_decimal
+from timeutil import utcnow
 
 # ─── Severity ────────────────────────────────────────────────────────────────
 # Deliberately not validation.py's error/review/warning. The question here is
@@ -1114,7 +1114,7 @@ def auto_match(record, document: dict, *, settings=None) -> InvoiceMatch | None:
         # recording the uploader as the person who approved the link would put
         # a name against a decision they never made.
         match.status = InvoiceMatch.CONFIRMED
-        match.confirmed_at = datetime.utcnow()
+        match.confirmed_at = utcnow()
         db.session.flush()
         recompute_invoiced(po)
 

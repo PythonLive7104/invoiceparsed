@@ -9,6 +9,8 @@ different ways. What IS enforced from this file is the capability flags, via
 """
 from datetime import datetime
 
+from timeutil import utcnow
+
 PLANS = {
     "free": {
         "id": "free",
@@ -141,7 +143,7 @@ def capabilities(plan_id: str) -> dict:
 
 
 def start_of_month(now: datetime | None = None) -> datetime:
-    now = now or datetime.utcnow()
+    now = now or utcnow()
     return datetime(now.year, now.month, 1)
 
 

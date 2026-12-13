@@ -27,6 +27,7 @@ from tenancy import (
     attach_organization,
     organization_id_from_request,
 )
+from timeutil import utcnow
 
 
 # ─── Passwords ─────────────────────────────────────────────────────────────
@@ -314,7 +315,7 @@ def api_or_login_required(fn):
                 return jsonify({"error": str(exc), "code": "NO_SUCH_ORGANIZATION"}), 403
             if not plan_allows(g.organization.plan, "api"):
                 return jsonify({"error": "API access requires the Pro plan."}), 403
-            key.last_used_at = datetime.utcnow()
+            key.last_used_at = utcnow()
             db.session.commit()
             g.user = user
             g.auth_method = "api"

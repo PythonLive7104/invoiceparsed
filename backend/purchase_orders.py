@@ -20,13 +20,13 @@ Three rules are load-bearing:
 """
 import logging
 import re
-from datetime import datetime
 from decimal import Decimal
 
 from extensions import db
 from models import PurchaseOrder, PurchaseOrderLine
 from money import money, money_sum, rate, to_decimal
 from roles import APPROVALS_ACT, role_allows
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -256,7 +256,7 @@ def transition(po: PurchaseOrder, status: str, *, user_id: str | None = None,
             f"{status.replace('_', ' ')}.",
         )
 
-    now = datetime.utcnow()
+    now = utcnow()
     previous = po.status
 
     if status == PurchaseOrder.PENDING_APPROVAL:

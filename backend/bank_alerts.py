@@ -42,11 +42,11 @@ Four rules.
    document rather than to a person because no person decided it.
 """
 import logging
-from datetime import datetime
 
 from extensions import db
 from models import OrganizationMembership, Supplier, SupplierBankChange, User
 from roles import SUPPLIER_BANK_READ, role_allows
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -258,7 +258,7 @@ def notify_pending(
             supplier, group, actor=actor, organization_name=organization_name
         )
         if sent:
-            now = datetime.utcnow()
+            now = utcnow()
             for row in group:
                 row.notified_at = now
                 row.notified_count = sent

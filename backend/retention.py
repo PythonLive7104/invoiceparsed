@@ -30,12 +30,13 @@ a purged row is stamped and never selected again.
 import logging
 import shutil
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from config import Config
 from documents import extraction_dir
 from extensions import db
 from models import Extraction, Organization
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +86,7 @@ def purge_organization(organization, *, now=None, limit: int = BATCH) -> int:
     days = effective_days(organization)
     if days is None:
         return 0
-    cutoff = (now or datetime.utcnow()) - timedelta(days=days)
+    cutoff = (now or utcnow()) - timedelta(days=days)
     rows = (
         Extraction.query
         .filter(
@@ -102,7 +103,7 @@ def purge_organization(organization, *, now=None, limit: int = BATCH) -> int:
         .limit(limit)
         .all()
     )
-    stamp = now or datetime.utcnow()
+    stamp = now or utcnow()
     for row in rows:
         shutil.rmtree(extraction_dir(row.id), ignore_errors=True)
         row.files_purged_at = stamp

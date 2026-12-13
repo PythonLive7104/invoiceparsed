@@ -1,10 +1,10 @@
 """SQLAlchemy models."""
 import uuid
-from datetime import datetime
 from decimal import Decimal
 
 from extensions import db
 from money import as_json
+from timeutil import utcnow
 
 
 def _uuid() -> str:
@@ -62,7 +62,7 @@ class Organization(db.Model):
     # correction trail and every financial record stay. See retention.py.
     document_retention_days = db.Column(db.Integer, nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     memberships = db.relationship(
         "OrganizationMembership", backref="organization",
@@ -103,7 +103,7 @@ class OrganizationMembership(db.Model):
     )
     user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=False, index=True)
     role = db.Column(db.String(40), nullable=False, default="accountant")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     def public(self) -> dict:
         return {
@@ -135,7 +135,7 @@ class User(db.Model):
     # refused once it no longer matches, so bumping this signs the account out
     # everywhere (password change/reset, "sign out everywhere").
     token_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     extractions = db.relationship(
         "Extraction",
@@ -341,7 +341,7 @@ class Extraction(db.Model):
     # Review state: set when a human has looked at and accepted the document.
     reviewed_at = db.Column(db.DateTime, nullable=True, index=True)
     reviewed_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
     # Soft delete: a deleted extraction is hidden from History and its uploaded
     # files are removed, but the row is kept so it still counts toward monthly
     # usage (deleting history must not reset a plan/statement quota).
@@ -435,7 +435,7 @@ class DuplicateMatch(db.Model):
     status = db.Column(db.String(20), nullable=False, default="pending", index=True)
     resolved_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
     resolved_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
     def public(self, other=None) -> dict:
         data = {
@@ -498,7 +498,7 @@ class FieldCorrection(db.Model):
     new_value = db.Column(db.String(500), nullable=True)
     # Optional free text from the person making the change.
     reason = db.Column(db.String(500), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
     def public(self, user_label=None) -> dict:
         return {
@@ -573,8 +573,8 @@ class Supplier(db.Model):
     # against it cannot be removed without orphaning financial history.
     status = db.Column(db.String(20), nullable=False, default="active", index=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
     def public(self, *, include_bank=False, stats=None) -> dict:
         data = {
@@ -746,8 +746,8 @@ class PurchaseOrder(db.Model):
     closed_at = db.Column(db.DateTime, nullable=True)
     cancelled_at = db.Column(db.DateTime, nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
     receipts = db.relationship(
         "GoodsReceipt",
@@ -879,7 +879,7 @@ class PurchaseOrderLine(db.Model):
     quantity_accepted = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     quantity_invoiced = db.Column(db.Numeric(18, 4), nullable=False, default=0)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     purchase_order = db.relationship("PurchaseOrder", back_populates="lines")
 
@@ -929,7 +929,7 @@ class PurchaseOrderAttachment(db.Model):
     # read so a stored value can never escape the upload directory.
     stored_name = db.Column(db.String(255), nullable=False)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     purchase_order = db.relationship("PurchaseOrder", back_populates="attachments")
 
@@ -1009,7 +1009,7 @@ class MatchingSettings(db.Model):
     auto_confirm_exact = db.Column(db.Boolean, nullable=False, default=True)
 
     updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, default=utcnow, onupdate=utcnow
     )
     updated_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 
@@ -1109,7 +1109,7 @@ class InvoiceMatch(db.Model):
     )
     overridden_at = db.Column(db.DateTime, nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
     created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 
     @property
@@ -1231,7 +1231,7 @@ class GoodsReceipt(db.Model):
     cancelled_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
     cancellation_reason = db.Column(db.String(500), nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
     lines = db.relationship(
         "GoodsReceiptLine",
@@ -1339,7 +1339,7 @@ class GoodsReceiptLine(db.Model):
     # somebody queries the invoice three weeks later.
     notes = db.Column(db.String(500), nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     goods_receipt = db.relationship("GoodsReceipt", back_populates="lines")
     purchase_order_line = db.relationship("PurchaseOrderLine")
@@ -1409,10 +1409,10 @@ class ApprovalRule(db.Model):
     category = db.Column(db.String(120), nullable=True)
     supplier_id = db.Column(db.String, db.ForeignKey("suppliers.id"), nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
     created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow,
-                           onupdate=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=utcnow,
+                           onupdate=utcnow)
 
     steps = db.relationship(
         "ApprovalRuleStep",
@@ -1476,7 +1476,7 @@ class ApprovalRuleStep(db.Model):
 
     require_all = db.Column(db.Boolean, nullable=False, default=False)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     rule = db.relationship("ApprovalRule", back_populates="steps")
 
@@ -1534,7 +1534,7 @@ class ApprovalRequest(db.Model):
     submitted_by_user_id = db.Column(
         db.String, db.ForeignKey("users.id"), nullable=True
     )
-    submitted_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    submitted_at = db.Column(db.DateTime, default=utcnow, index=True)
     completed_at = db.Column(db.DateTime, nullable=True)
     # The last decision's words, surfaced without loading the whole history.
     outcome_comment = db.Column(db.String(1000), nullable=True)
@@ -1627,7 +1627,7 @@ class ApprovalRequestStep(db.Model):
     # and collapsing it to either name alone loses half of it.
     acted_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     request = db.relationship("ApprovalRequest", back_populates="steps")
 
@@ -1687,7 +1687,7 @@ class ApprovalEvent(db.Model):
     target_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
     level = db.Column(db.Integer, nullable=True)
     comment = db.Column(db.String(1000), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
     request = db.relationship("ApprovalRequest", back_populates="events")
 
@@ -1733,7 +1733,7 @@ class ApprovalDelegation(db.Model):
     reason = db.Column(db.String(500), nullable=True)
     active = db.Column(db.Boolean, nullable=False, default=True, index=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
     created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 
     def public(self, *, labels=None) -> dict:
@@ -1813,7 +1813,7 @@ class SupplierPayment(db.Model):
     recorded_by_user_id = db.Column(
         db.String, db.ForeignKey("users.id"), nullable=True
     )
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
     # Voided, never deleted: a payment recorded in error is a thing somebody
     # asserted, and the correction is part of the record.
@@ -1892,7 +1892,7 @@ class BankImport(db.Model):
     imported_by_user_id = db.Column(
         db.String, db.ForeignKey("users.id"), nullable=True
     )
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
     transactions = db.relationship(
         "BankTransaction",
@@ -1972,7 +1972,7 @@ class BankTransaction(db.Model):
     # accounts. Kept so "unmatched" stays a short list of real problems.
     ignore_reason = db.Column(db.String(500), nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
     bank_import = db.relationship("BankImport", back_populates="transactions")
 
@@ -2048,7 +2048,7 @@ class BankMatch(db.Model):
         db.String, db.ForeignKey("users.id"), nullable=True
     )
     confirmed_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
     def public(self, *, transaction=None, payment=None, confirmed_by=None) -> dict:
         data = {
@@ -2082,8 +2082,8 @@ class DemoUsage(db.Model):
 
     ip_hash = db.Column(db.String(64), primary_key=True)
     count = db.Column(db.Integer, nullable=False, default=0)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    last_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
+    last_at = db.Column(db.DateTime, default=utcnow)
 
 
 class DemoExtraction(db.Model):
@@ -2107,7 +2107,7 @@ class DemoExtraction(db.Model):
     data = db.Column(db.Text, nullable=False)
 
     claimed_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
 
 class ApiKey(db.Model):
@@ -2122,7 +2122,7 @@ class ApiKey(db.Model):
     prefix = db.Column(db.String(20), nullable=False)   # shown in UI, e.g. ip_live_a1b2
     key_hash = db.Column(db.String(255), nullable=False, index=True)  # sha256 of full key
     last_used_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     def public(self) -> dict:
         return {
@@ -2165,7 +2165,7 @@ class Payment(db.Model):
     # cross-referencing in their dashboard.
     provider_payment_id = db.Column(db.String(120), nullable=True, index=True)
     provider_subscription_id = db.Column(db.String(120), nullable=True, index=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
 
     def public(self) -> dict:
         return {
@@ -2223,8 +2223,8 @@ class Subscription(db.Model):
     # overwriting state: without this, a delayed "subscription.deleted" landing
     # after a fresh "subscription.created" would revoke a paying customer.
     last_event_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
     def public(self) -> dict:
         return {
@@ -2260,7 +2260,7 @@ class ProviderEvent(db.Model):
     # The provider's own event id (evt_...).
     event_id = db.Column(db.String(120), nullable=False, unique=True, index=True)
     event_type = db.Column(db.String(60), nullable=True)
-    received_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    received_at = db.Column(db.DateTime, default=utcnow, index=True)
 
 
 class Webhook(db.Model):
@@ -2276,7 +2276,7 @@ class Webhook(db.Model):
     active = db.Column(db.Boolean, nullable=False, default=True)
     last_status = db.Column(db.Integer, nullable=True)   # HTTP status of last delivery
     last_delivery_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     def public(self, include_secret: bool = False) -> dict:
         data = {
@@ -2356,7 +2356,7 @@ class TaxSettings(db.Model):
     )
 
     updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, default=utcnow, onupdate=utcnow
     )
     updated_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 
@@ -2416,10 +2416,10 @@ class TaxRule(db.Model):
     )
     note = db.Column(db.String(300), nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
     created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
     updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, default=utcnow, onupdate=utcnow
     )
 
     def public(self) -> dict:
@@ -2476,7 +2476,7 @@ class SupplierBankChange(db.Model):
         db.String, db.ForeignKey("users.id"), nullable=True
     )
     changed_at = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+        db.DateTime, default=utcnow, nullable=False, index=True
     )
 
     field = db.Column(db.String(40), nullable=False)
@@ -2567,7 +2567,7 @@ class AnomalyReview(db.Model):
         db.String, db.ForeignKey("users.id"), nullable=True
     )
     reviewed_at = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+        db.DateTime, default=utcnow, nullable=False, index=True
     )
 
     def public(self, *, reviewed_by=None) -> dict:
@@ -2632,10 +2632,10 @@ class CategoryRule(db.Model):
         db.Integer, nullable=False, default=0, server_default="0"
     )
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
     created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
     updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, default=utcnow, onupdate=utcnow
     )
 
     def public(self) -> dict:
@@ -2703,9 +2703,9 @@ class EmailIntakeSettings(db.Model):
         server_default="quarantine",
     )
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
     updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, default=utcnow, onupdate=utcnow
     )
     updated_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 
@@ -2751,7 +2751,7 @@ class EmailSender(db.Model):
     )
     note = db.Column(db.String(300), nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
     created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 
     def public(self, *, added_by=None) -> dict:
@@ -2801,7 +2801,7 @@ class InboundEmail(db.Model):
     to_address = db.Column(db.String(254), nullable=True)
     subject = db.Column(db.String(500), nullable=True)
     received_at = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+        db.DateTime, default=utcnow, nullable=False, index=True
     )
 
     status = db.Column(db.String(20), nullable=False, index=True)
@@ -2885,7 +2885,7 @@ class ValidationSettings(db.Model):
     low_confidence_threshold = db.Column(db.Numeric(4, 3), nullable=True)
 
     updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, default=utcnow, onupdate=utcnow
     )
     updated_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 
@@ -2953,7 +2953,7 @@ class AssistantQuery(db.Model):
     )
 
     created_at = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+        db.DateTime, default=utcnow, nullable=False, index=True
     )
 
     def public(self, *, user=None) -> dict:
@@ -3001,7 +3001,7 @@ class AccountingSettings(db.Model):
     )
 
     updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, default=utcnow, onupdate=utcnow
     )
     updated_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 
@@ -3087,7 +3087,7 @@ class AccountingExport(db.Model):
     content = db.deferred(db.Column(db.Text, nullable=False))
 
     created_at = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False, index=True
+        db.DateTime, default=utcnow, nullable=False, index=True
     )
     created_by_user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
 

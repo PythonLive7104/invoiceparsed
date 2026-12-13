@@ -54,6 +54,7 @@ from extensions import db
 from models import Extraction, Supplier, TaxRule, TaxSettings
 from money import MONEY_PLACES, money, to_decimal
 from money import rate as parse_rate
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -383,7 +384,7 @@ def apply_withholding(
     extraction.withholding_amount = parsed_amount
     extraction.withholding_rate = parsed_rate
     extraction.withholding_rule_id = rule.id if rule is not None else None
-    extraction.withholding_applied_at = datetime.utcnow()
+    extraction.withholding_applied_at = utcnow()
     extraction.withholding_applied_by_user_id = user_id
     payments.recompute_payment_state(extraction)
 

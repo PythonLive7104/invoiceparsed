@@ -50,6 +50,7 @@ from models import (
     InboundEmail,
     Supplier,
 )
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -541,7 +542,6 @@ def release(row: InboundEmail, *, user_id: str, allow_sender_too: bool = True):
     sender so the next message lands. Stated plainly in the response rather
     than pretended otherwise.
     """
-    from datetime import datetime
 
     if row.status != InboundEmail.QUARANTINED:
         raise IntakeError(
@@ -552,7 +552,7 @@ def release(row: InboundEmail, *, user_id: str, allow_sender_too: bool = True):
             row.organization_id, row.from_address, user_id=user_id,
             note="Allowed when releasing a quarantined message.",
         )
-    row.released_at = datetime.utcnow()
+    row.released_at = utcnow()
     row.released_by_user_id = user_id
     return row
 

@@ -34,6 +34,8 @@ import logging
 import os
 from datetime import datetime, timedelta
 
+from timeutil import utcnow
+
 logger = logging.getLogger(__name__)
 
 # Single documents must stay responsive; bulk is where the long ones go.
@@ -223,7 +225,7 @@ def stuck_cutoff(now=None) -> datetime:
     schedule plus a grace period. Anything older has outlived every way it
     could still be alive.
     """
-    now = now or datetime.utcnow()
+    now = now or utcnow()
     longest = timedelta(seconds=TIMEOUTS[QUEUE_BULK] * MAX_ATTEMPTS
                         + sum(RETRY_INTERVALS))
     return now - longest - SWEEP_GRACE

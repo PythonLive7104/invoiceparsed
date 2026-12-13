@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from extensions import db
 from models import DuplicateMatch, Extraction
 from plans import start_of_month
+from timeutil import utcnow
 from usage import usage_for
 
 # Validation verdicts that mean a person still needs to look.
@@ -137,7 +138,7 @@ def activity_trend(organization, days=TREND_DAYS) -> list:
     Gaps are filled because a chart that silently skips quiet days implies
     activity that did not happen.
     """
-    since = datetime.utcnow().date() - timedelta(days=days - 1)
+    since = utcnow().date() - timedelta(days=days - 1)
     rows = (
         db.session.query(
             db.func.date(Extraction.created_at), db.func.count(Extraction.id)

@@ -76,6 +76,7 @@ from models import (
 )
 from money import to_decimal
 from suppliers import match_key_for
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -804,7 +805,7 @@ def render(layout: Layout, kind: str, eligible) -> str:
 
 
 def filename_for(kind: str, fmt: str, now=None) -> str:
-    stamp = (now or datetime.utcnow()).strftime("%Y%m%d-%H%M")
+    stamp = (now or utcnow()).strftime("%Y%m%d-%H%M")
     return f"invoiceparsed-{kind}-{fmt}-{stamp}.csv"
 
 
@@ -923,7 +924,7 @@ def confirm(export: AccountingExport, user_id) -> None:
     if export.status == AccountingExport.CONFIRMED:
         return
     export.status = AccountingExport.CONFIRMED
-    export.confirmed_at = datetime.utcnow()
+    export.confirmed_at = utcnow()
     export.confirmed_by_user_id = user_id
     for item in AccountingExportItem.query.filter_by(
         export_id=export.id, status=AccountingExportItem.EXPORTED
@@ -944,7 +945,7 @@ def void(export: AccountingExport, user_id, reason: str) -> int:
         raise AccountingError("Say why it is being voided.", "REASON_REQUIRED")
 
     export.status = AccountingExport.VOIDED
-    export.voided_at = datetime.utcnow()
+    export.voided_at = utcnow()
     export.voided_by_user_id = user_id
     export.void_reason = reason[:300]
 
@@ -1072,11 +1073,11 @@ def reconcile(export: AccountingExport, report_text: str) -> dict:
         "missingRefs": missing_refs[:100],
         "reportRows": len(pairs),
     }
-    export.reconciled_at = datetime.utcnow()
+    export.reconciled_at = utcnow()
     export.reconcile_summary = json.dumps(summary)
     if missing == 0 and export.status == AccountingExport.EXPORTED:
         export.status = AccountingExport.CONFIRMED
-        export.confirmed_at = datetime.utcnow()
+        export.confirmed_at = utcnow()
     return summary
 
 

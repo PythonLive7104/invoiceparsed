@@ -40,6 +40,7 @@ from decimal import Decimal
 from extensions import db
 from models import Extraction, SupplierPayment
 from money import money, to_decimal
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -236,7 +237,7 @@ def would_overpay(extraction: Extraction, amount) -> Decimal:
 def dispute(extraction: Extraction, *, user_id: str, reason: str) -> None:
     if not (reason or "").strip():
         raise PaymentError("Say what is disputed.", "REASON_REQUIRED")
-    extraction.disputed_at = datetime.utcnow()
+    extraction.disputed_at = utcnow()
     extraction.disputed_by_user_id = user_id
     extraction.dispute_reason = reason.strip()[:500]
     recompute_payment_state(extraction)

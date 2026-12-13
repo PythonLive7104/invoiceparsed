@@ -19,7 +19,6 @@ import socket
 import threading
 import time
 import uuid
-from datetime import datetime
 from urllib.parse import urlsplit
 
 import httpx
@@ -28,6 +27,7 @@ from config import Config
 from extensions import db
 from json_provider import dumps as json_dumps
 from models import Webhook
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -170,7 +170,7 @@ def deliver(webhook: Webhook, event: str, data: dict, *, sleep=time.sleep, max_a
             sleep(_backoff_delay(attempt))
 
     webhook.last_status = status
-    webhook.last_delivery_at = datetime.utcnow()
+    webhook.last_delivery_at = utcnow()
     db.session.commit()
     return status
 

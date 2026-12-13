@@ -37,6 +37,7 @@ from decimal import Decimal
 from extensions import db
 from models import BankImport, BankMatch, BankTransaction, SupplierPayment
 from money import money, to_decimal
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -491,7 +492,7 @@ def suggest_for_import(batch: BankImport) -> int:
 def confirm(match: BankMatch, user_id: str, *, note: str | None = None) -> None:
     match.status = BankMatch.CONFIRMED
     match.confirmed_by_user_id = user_id
-    match.confirmed_at = datetime.utcnow()
+    match.confirmed_at = utcnow()
     if note:
         match.note = note[:500]
     txn = BankTransaction.query.filter_by(id=match.bank_transaction_id).first()

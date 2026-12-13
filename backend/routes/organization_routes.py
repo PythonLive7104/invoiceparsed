@@ -10,7 +10,6 @@ The only thing stored is whether the owner has dismissed it, which is a
 preference and genuinely cannot be derived.
 """
 import logging
-from datetime import datetime
 
 from flask import Blueprint, g, jsonify, request
 
@@ -32,6 +31,7 @@ from tenancy import (
     require_permission,
     scoped,
 )
+from timeutil import utcnow
 from usage import usage_for
 
 organization_bp = Blueprint("organizations", __name__, url_prefix="/api/organizations")
@@ -241,7 +241,7 @@ def dismiss_onboarding():
     dashboard, and it changes nothing but what is displayed.
     """
     organization = current_organization()
-    organization.onboarding_dismissed_at = datetime.utcnow()
+    organization.onboarding_dismissed_at = utcnow()
     db.session.commit()
     return jsonify({"onboarding": onboarding_state(g.user, organization)})
 

@@ -28,12 +28,12 @@ Four rules are load-bearing.
 """
 import logging
 import re
-from datetime import datetime
 from decimal import Decimal
 
 from extensions import db
 from models import GoodsReceipt, GoodsReceiptLine, PurchaseOrder
 from money import rate, to_decimal
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -358,11 +358,11 @@ def transition(receipt: GoodsReceipt, status: str, *, user_id=None,
             raise ReceiptError(
                 "This receipt records nothing as received.", "NOTHING_RECEIVED",
             )
-        receipt.posted_at = datetime.utcnow()
+        receipt.posted_at = utcnow()
         receipt.posted_by_user_id = user_id
 
     if status == GoodsReceipt.CANCELLED:
-        receipt.cancelled_at = datetime.utcnow()
+        receipt.cancelled_at = utcnow()
         receipt.cancelled_by_user_id = user_id
         receipt.cancellation_reason = (reason or None)
 

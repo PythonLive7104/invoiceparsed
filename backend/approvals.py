@@ -33,7 +33,7 @@ Five rules shape everything below.
    rather than quietly treating the level as met.
 """
 import logging
-from datetime import date, datetime
+from datetime import date
 
 from extensions import db
 from models import (
@@ -50,6 +50,7 @@ from models import (
 )
 from money import to_decimal
 from roles import APPROVALS_ACT, role_allows
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -419,7 +420,7 @@ def _advance(request: ApprovalRequest) -> None:
         return
 
     request.status = ApprovalRequest.APPROVED
-    request.completed_at = datetime.utcnow()
+    request.completed_at = utcnow()
 
 
 def can_decide(request: ApprovalRequest, actor_user_id: str) -> None:
@@ -452,7 +453,7 @@ def approve(request: ApprovalRequest, actor_user_id: str, *,
     can_decide(request, actor_user_id)
     step = step_for_actor(request, actor_user_id)
     step.status = ApprovalRequestStep.APPROVED
-    step.decided_at = datetime.utcnow()
+    step.decided_at = utcnow()
     step.comment = (comment or None)
     step.acted_by_user_id = actor_user_id
 
@@ -478,7 +479,7 @@ def reject(request: ApprovalRequest, actor_user_id: str, *, reason: str) -> None
     can_decide(request, actor_user_id)
     step = step_for_actor(request, actor_user_id)
     step.status = ApprovalRequestStep.REJECTED
-    step.decided_at = datetime.utcnow()
+    step.decided_at = utcnow()
     step.comment = reason[:MAX_COMMENT]
     step.acted_by_user_id = actor_user_id
 
@@ -487,7 +488,7 @@ def reject(request: ApprovalRequest, actor_user_id: str, *, reason: str) -> None
             other.status = ApprovalRequestStep.SKIPPED
 
     request.status = ApprovalRequest.REJECTED
-    request.completed_at = datetime.utcnow()
+    request.completed_at = utcnow()
     request.outcome_comment = reason[:MAX_COMMENT]
     _event(request, ApprovalEvent.REJECTED, user_id=actor_user_id,
            level=step.level, comment=reason)
@@ -532,7 +533,7 @@ def cancel(request: ApprovalRequest, actor_user_id: str, *,
     if not request.is_open:
         raise ApprovalError(f"This request is already {request.status}.", "NOT_OPEN")
     request.status = ApprovalRequest.CANCELLED
-    request.completed_at = datetime.utcnow()
+    request.completed_at = utcnow()
     request.outcome_comment = (reason or None)
     for step in request.steps:
         if step.status == ApprovalRequestStep.PENDING:
@@ -543,7 +544,7 @@ def cancel(request: ApprovalRequest, actor_user_id: str, *,
 
 def record_reminder(request: ApprovalRequest, actor_user_id: str,
                     targets: list[str]) -> None:
-    request.last_reminded_at = datetime.utcnow()
+    request.last_reminded_at = utcnow()
     for target in targets:
         _event(request, ApprovalEvent.REMINDED, user_id=actor_user_id,
                target_user_id=target, level=request.current_level)

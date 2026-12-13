@@ -20,7 +20,6 @@ read of the invoice it concerns — which is acceptable for a filter, and is why
 nothing in the system is allowed to act on the cached columns.
 """
 import logging
-from datetime import datetime
 
 from flask import Blueprint, g, jsonify, request
 
@@ -48,6 +47,7 @@ from tenancy import (
     require_permission,
     scoped,
 )
+from timeutil import utcnow
 
 match_bp = Blueprint("matching", __name__, url_prefix="/api/matching")
 logger = logging.getLogger(__name__)
@@ -557,7 +557,7 @@ def link(eid):
     match.score = 1.0
     match.status = InvoiceMatch.CONFIRMED
     match.confirmed_by_user_id = g.user.id
-    match.confirmed_at = datetime.utcnow()
+    match.confirmed_at = utcnow()
     # A link moved to a different order clears the override: the discrepancies
     # somebody accepted were about the old order, and carrying their acceptance
     # across to a different one would launder it.
@@ -684,14 +684,14 @@ def override(eid):
 
     match.override_note = note[:MAX_NOTE]
     match.overridden_by_user_id = g.user.id
-    match.overridden_at = datetime.utcnow()
+    match.overridden_at = utcnow()
     if match.status == InvoiceMatch.SUGGESTED:
         # Accepting the figures means accepting the link they were measured
         # against; leaving it unconfirmed would keep the invoice out of the
         # order's invoiced total it was just checked against.
         match.status = InvoiceMatch.CONFIRMED
         match.confirmed_by_user_id = g.user.id
-        match.confirmed_at = datetime.utcnow()
+        match.confirmed_at = utcnow()
     db.session.flush()
     po = PurchaseOrder.query.filter_by(id=match.purchase_order_id).first()
     if po is not None:

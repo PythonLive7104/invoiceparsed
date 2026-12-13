@@ -48,6 +48,7 @@ from tenancy import (
     require_permission,
     scoped,
 )
+from timeutil import utcnow
 
 payment_bp = Blueprint("supplier_payments", __name__, url_prefix="/api/payments")
 logger = logging.getLogger(__name__)
@@ -369,9 +370,8 @@ def void_payment(payment_id):
             "code": "REASON_REQUIRED",
         }), 400
 
-    from datetime import datetime
 
-    payment.voided_at = datetime.utcnow()
+    payment.voided_at = utcnow()
     payment.voided_by_user_id = g.user.id
     payment.void_reason = reason[:500]
     db.session.flush()

@@ -14,7 +14,8 @@ makes retries safe.
 import json
 import logging
 import time
-from datetime import datetime
+
+from timeutil import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -325,4 +326,4 @@ def sweep_stuck(*, now=None, limit: int = 200) -> int:
 def mark_queued(record, job_id: str | None) -> None:
     """Record that a row is now somebody's work, and whose."""
     record.job_id = job_id
-    record.job_queued_at = datetime.utcnow()
+    record.job_queued_at = utcnow()

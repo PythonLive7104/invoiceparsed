@@ -38,6 +38,7 @@ from po_matching import evaluate
 from retention import purge_if_due
 from roles import DOCUMENTS_EXPORT, DOCUMENTS_WRITE
 from tenancy import current_organization, require_permission, scoped
+from timeutil import utcnow
 from usage import usage_for
 from validation import validate_for_organization
 from xlsx_util import document_to_xlsx
@@ -567,7 +568,7 @@ def resolve_duplicate(eid, mid):
 
     row.status = decision
     row.resolved_by_user_id = g.user.id
-    row.resolved_at = datetime.utcnow()
+    row.resolved_at = utcnow()
     db.session.commit()
     return jsonify({"duplicate": row.public(), "duplicates": _duplicates_for(eid)})
 
@@ -849,7 +850,7 @@ def update_extraction(eid):
     apply_headline_fields(row, data)
     _record_processing_stats(row, data)
     # An edit is a human looking at the document, which is what "reviewed" means.
-    row.reviewed_at = datetime.utcnow()
+    row.reviewed_at = utcnow()
     row.reviewed_by_user_id = g.user.id
     db.session.commit()
     return jsonify(_serialize(row, data))
@@ -863,7 +864,7 @@ def delete_extraction(eid):
         return jsonify({"error": "Extraction not found."}), 404
     # Soft delete: keep the (now file-less) row so it still counts toward monthly
     # usage — deleting history must not reset a plan or statement quota.
-    row.deleted_at = datetime.utcnow()
+    row.deleted_at = utcnow()
     db.session.commit()
     shutil.rmtree(extraction_dir(eid), ignore_errors=True)
     return jsonify({"success": True})

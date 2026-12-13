@@ -10,7 +10,6 @@ somebody else, and an administrator may do it for you (for the person who has
 already left for the airport). Nobody else can grant themselves your signature.
 """
 import logging
-from datetime import datetime
 
 from flask import Blueprint, g, jsonify, request
 
@@ -63,6 +62,7 @@ from tenancy import (
     require_permission,
     scoped,
 )
+from timeutil import utcnow
 
 approval_bp = Blueprint("approvals", __name__, url_prefix="/api/approvals")
 logger = logging.getLogger(__name__)
@@ -945,7 +945,7 @@ def end_delegation(delegation_id):
                         "code": "FORBIDDEN"}), 403
 
     row.active = False
-    row.ends_on = row.ends_on or datetime.utcnow().date().isoformat()
+    row.ends_on = row.ends_on or utcnow().date().isoformat()
     db.session.commit()
     labels = _labels_for({row.from_user_id, row.to_user_id})
     return jsonify({"delegation": row.public(labels=labels)})

@@ -14,7 +14,7 @@ import json
 import os
 import secrets
 import shutil
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from flask import Blueprint, current_app, g, jsonify, request
 
@@ -24,6 +24,7 @@ from extensions import db, limiter
 from models import DemoExtraction, DemoUsage, Extraction
 from openai_service import extract_document
 from tenancy import current_organization
+from timeutil import utcnow
 from usage import usage_for
 
 demo_bp = Blueprint("demo", __name__, url_prefix="/api/demo")
@@ -51,7 +52,7 @@ def _used(ip_hash: str) -> int:
 def _purge_expired() -> None:
     """Drop demo results (and their files) past the retention window, claimed or
     not. Runs opportunistically on demo requests — no scheduler needed."""
-    cutoff = datetime.utcnow() - timedelta(hours=current_app.config["DEMO_RETENTION_HOURS"])
+    cutoff = utcnow() - timedelta(hours=current_app.config["DEMO_RETENTION_HOURS"])
     stale = DemoExtraction.query.filter(DemoExtraction.created_at < cutoff).all()
     for row in stale:
         shutil.rmtree(extraction_dir(row.id), ignore_errors=True)
@@ -142,7 +143,7 @@ def demo_extract():
         row = DemoUsage(ip_hash=ip_hash, count=0)
         db.session.add(row)
     row.count += 1
-    row.last_at = datetime.utcnow()
+    row.last_at = utcnow()
     db.session.commit()
 
     try:
@@ -203,7 +204,7 @@ def claim():
     )
     apply_headline_fields(record, json.loads(row.data))
     db.session.add(record)
-    row.claimed_at = datetime.utcnow()
+    row.claimed_at = utcnow()
     db.session.commit()
 
     # Hand the stored original over to the real extraction so the document
