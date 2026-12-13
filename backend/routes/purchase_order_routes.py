@@ -29,6 +29,7 @@ from werkzeug.utils import secure_filename
 from approvals import open_request_for
 from auth import api_or_login_required
 from config import Config
+from dbutil import get_by_id
 from extensions import db
 from models import (
     ApprovalRule,
@@ -111,7 +112,7 @@ def _user_label(user_id: str | None) -> dict | None:
     approved something without handing the client a whole user record."""
     if not user_id:
         return None
-    user = User.query.get(user_id)
+    user = get_by_id(User, user_id)
     if user is None:
         return None
     return {"id": user.id, "name": user.name, "email": user.email}
@@ -135,7 +136,7 @@ def _approval_of(po: PurchaseOrder):
 
 
 def _detail(po: PurchaseOrder):
-    supplier = Supplier.query.get(po.supplier_id) if po.supplier_id else None
+    supplier = get_by_id(Supplier, po.supplier_id) if po.supplier_id else None
     return jsonify({
         "approval": _approval_of(po),
         "purchaseOrder": po.public(
@@ -614,7 +615,7 @@ def purchase_order_pdf(po_id):
 
     from po_pdf import render_purchase_order
 
-    supplier = Supplier.query.get(po.supplier_id) if po.supplier_id else None
+    supplier = get_by_id(Supplier, po.supplier_id) if po.supplier_id else None
     try:
         pdf = render_purchase_order(
             po, organization=current_organization(), supplier=supplier

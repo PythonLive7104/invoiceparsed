@@ -21,6 +21,7 @@ from sqlalchemy import func
 
 import emails
 from config import Config
+from dbutil import get_by_id
 from extensions import db
 from models import (
     ApiKey,
@@ -212,7 +213,7 @@ class UserAdmin(SecureModelView):
             )
             if membership is None:
                 continue
-            organization = Organization.query.get(membership.organization_id)
+            organization = get_by_id(Organization, membership.organization_id)
             organization.plan = plan
             changed.append(u)
         db.session.commit()

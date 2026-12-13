@@ -22,6 +22,7 @@ from functools import wraps
 
 from flask import g, jsonify, request
 
+from dbutil import get_by_id
 from extensions import db
 from models import Organization, OrganizationMembership
 from plans import get_plan, plan_allows
@@ -54,7 +55,7 @@ def default_membership(user):
     if not rows:
         return None
     for row in rows:
-        org = Organization.query.get(row.organization_id)
+        org = get_by_id(Organization, row.organization_id)
         if org is not None and org.is_personal:
             return row
     return rows[0]
@@ -89,7 +90,7 @@ def attach_organization(user, requested_org_id: str | None = None) -> None:
             user_id=user.id, organization_id=organization.id
         ).first()
     g.membership = membership
-    g.organization = Organization.query.get(membership.organization_id)
+    g.organization = get_by_id(Organization, membership.organization_id)
 
 
 def organization_id_from_request() -> str | None:

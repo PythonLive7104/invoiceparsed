@@ -18,6 +18,7 @@ from auth import (
     verify_verify_token,
 )
 from config import Config
+from dbutil import get_by_id
 from emails import send_password_reset, send_verification, send_welcome
 from extensions import db, limiter
 from models import Extraction, Organization, User
@@ -314,7 +315,7 @@ def me():
     rows = memberships_for(user)
     organizations = []
     for row in rows:
-        org = Organization.query.get(row.organization_id)
+        org = get_by_id(Organization, row.organization_id)
         if org is not None:
             organizations.append({**org.public(), "role": row.role})
     return jsonify({

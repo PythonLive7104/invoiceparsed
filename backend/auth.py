@@ -19,6 +19,7 @@ import jwt
 from flask import current_app, g, jsonify, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from dbutil import get_by_id
 from extensions import db
 from models import ApiKey, User
 from plans import plan_allows
@@ -95,7 +96,7 @@ def verify_reset_token(token: str) -> User | None:
         return None
     if payload.get("purpose") != "pwreset":
         return None
-    user = User.query.get(payload.get("sub"))
+    user = get_by_id(User, payload.get("sub"))
     if user is None or payload.get("pwv") != _pw_fingerprint(user):
         return None
     return user
@@ -124,7 +125,7 @@ def verify_verify_token(token: str) -> User | None:
         return None
     if payload.get("purpose") != "verify":
         return None
-    user = User.query.get(payload.get("sub"))
+    user = get_by_id(User, payload.get("sub"))
     # Tie the token to the email it was issued for, so it can't be reused after
     # an email change.
     if user is None or payload.get("email") != user.email:
@@ -193,7 +194,7 @@ def _user_from_jwt() -> User | None:
     payload = decode_token(token)
     if not payload:
         return None
-    user = User.query.get(payload.get("sub"))
+    user = get_by_id(User, payload.get("sub"))
     if user is None:
         return None
     # A token without "tv" predates revocation and counts as version 0, so
@@ -233,7 +234,7 @@ def _resolve_api_key() -> tuple[User | None, ApiKey | None]:
     key = ApiKey.query.filter_by(key_hash=hash_api_key(raw)).first()
     if not key:
         return None, None
-    return User.query.get(key.user_id), key
+    return get_by_id(User, key.user_id), key
 
 
 # ─── Rate-limit identity ─────────────────────────────────────────────────────

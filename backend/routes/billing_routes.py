@@ -22,6 +22,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 
 import bachs
 from auth import login_required
+from dbutil import get_by_id
 from emails import send_payment_receipt, send_plan_changed
 from extensions import db
 from models import Organization, Payment, ProviderEvent, Subscription, User
@@ -612,16 +613,16 @@ def _target_for(event, sub_id, customer_id):
     organization = None
     org_id = bachs.organization_id_from_event(event)
     if org_id:
-        organization = Organization.query.get(org_id)
+        organization = get_by_id(Organization, org_id)
     if organization is None and row is not None:
-        organization = Organization.query.get(row.organization_id)
+        organization = get_by_id(Organization, row.organization_id)
 
     user = None
     user_id, _plan = bachs.plan_from_event(event)
     if user_id:
-        user = User.query.get(user_id)
+        user = get_by_id(User, user_id)
     if user is None and row is not None:
-        user = User.query.get(row.user_id)
+        user = get_by_id(User, row.user_id)
     if user is None:
         email = bachs.customer_email_from_event(event)
         if email:
@@ -632,7 +633,7 @@ def _target_for(event, sub_id, customer_id):
         # account's subscription belongs.
         membership = default_membership(user)
         if membership is not None:
-            organization = Organization.query.get(membership.organization_id)
+            organization = get_by_id(Organization, membership.organization_id)
 
     return organization, user, row
 
