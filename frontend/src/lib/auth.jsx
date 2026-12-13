@@ -134,6 +134,12 @@ export function AuthProvider({ children }) {
     if (data?.token) setToken(data.token);
   }, []);
 
+  // Revoke every other session. The server returns a fresh token for this one.
+  const logoutAll = useCallback(async () => {
+    const { data } = await api.post("/api/auth/logout-all");
+    if (data?.token) setToken(data.token);
+  }, []);
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
@@ -206,6 +212,7 @@ export function AuthProvider({ children }) {
     resetPassword,
     updateProfile,
     changePassword,
+    logoutAll,
     deleteAccount,
     logout,
     refreshUsage,

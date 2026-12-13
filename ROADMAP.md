@@ -125,7 +125,7 @@ These are the reasons the phase ordering below looks the way it does.
 
 ### Deferred items (tracked, not yet scheduled)
 
-- JWTs cannot be revoked; a password change does not invalidate existing tokens.
+- ~~JWTs cannot be revoked~~ — done: per-user `token_version`; password change/reset and `POST /api/auth/logout-all` revoke every session.
 - Uploaded originals are kept forever (unbounded disk growth, no retention policy).
 - `/extractions` is capped at 300 rows with no pagination.
 - 23 uses of deprecated `datetime.utcnow()`; 29 of legacy `Model.query.get()`.

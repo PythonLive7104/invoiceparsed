@@ -47,6 +47,7 @@ export default function Settings() {
       <CategoryRules />
       <ProfileCard />
       <PasswordCard hasPassword={user?.hasPassword} />
+      <SessionsCard />
       <PlanCard />
       <InstallCard />
       <DangerZone />
@@ -429,6 +430,42 @@ function PasswordCard({ hasPassword }) {
           {hasPassword ? "Update password" : "Set password"}
         </Button>
       </form>
+    </Card>
+  );
+}
+
+function SessionsCard() {
+  const { logoutAll } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [ok, setOk] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function onClick() {
+    setOk(false);
+    setError(null);
+    setLoading(true);
+    try {
+      await logoutAll();
+      setOk(true);
+    } catch (err) {
+      setError(apiError(err, "Couldn't sign out your other devices."));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Card
+      icon={Lock}
+      title="Signed-in devices"
+      description="Lost a device or used a shared computer? Sign out everywhere else. You stay signed in here. API keys are not affected."
+    >
+      <Notice kind="ok">{ok && "Every other device has been signed out."}</Notice>
+      <Notice kind="err">{error}</Notice>
+      <Button type="button" variant="secondary" onClick={onClick} disabled={loading}>
+        {loading && <Loader2 size={16} className="animate-spin" />}
+        Sign out of other devices
+      </Button>
     </Card>
   );
 }
