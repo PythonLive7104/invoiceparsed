@@ -25,6 +25,7 @@ import {
   ANSWER,
   STATS,
   FEATURES,
+  CONTROL_SECTION,
   PAYABLES_SECTION,
   REPORTING,
   STEPS,
@@ -110,6 +111,13 @@ function homeBodyHtml() {
     `<section><h2>Built to kill manual data entry</h2>` +
     FEATURES.map((f) => `<div><h3>${esc(f.title)}</h3><p>${esc(f.desc)}</p></div>`).join("") +
     `</section>`;
+  const controls =
+    `<section><h2>${esc(CONTROL_SECTION.title)}</h2>` +
+    `<p>${esc(CONTROL_SECTION.blurb)}</p>` +
+    CONTROL_SECTION.features
+      .map((f) => `<div><h3>${esc(f.title)} (${esc(f.plan)})</h3><p>${esc(f.desc)}</p></div>`)
+      .join("") +
+    `</section>`;
   const payables =
     `<section><h2>${esc(PAYABLES_SECTION.title)}</h2>` +
     `<p>${esc(PAYABLES_SECTION.blurb)}</p>` +
@@ -144,7 +152,7 @@ function homeBodyHtml() {
     `<p>${esc(HERO.subhead)}</p>` +
     `<p><a href="${HERO.primaryCta.to}">${esc(HERO.primaryCta.label)}</a></p></header>` +
     `<p>${esc(ANSWER)}</p>` +
-    stats + features + payables + reporting + steps + audiences + pricingHtml() +
+    stats + features + controls + payables + reporting + steps + audiences + pricingHtml() +
     faqHtml(SITE_FAQS)
   );
 }

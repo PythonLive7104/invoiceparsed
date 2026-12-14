@@ -32,7 +32,7 @@ export const HERO = {
 // Answer-first paragraph for AEO (answer engines / featured snippets). Kept
 // visually subtle on the page but crawler-visible, and baked into the static HTML.
 export const ANSWER =
-  "InvoiceParsed is an AI-powered accounts payable platform. It starts by extracting data from invoices, receipts and bank statements — turning a PDF or image into structured data (vendor, line items, tax and totals) in seconds, exportable to Excel, a QuickBooks-compatible CSV, or JSON, with a confidence score on every field and no templates to build. From the Pro plan it runs the rest of the payables cycle on top of that: supplier records, purchase orders with approval, goods receipts, three-way matching that checks each invoice against what was ordered and what actually arrived, approval workflows that route an invoice to the right person by amount, department or supplier, payment tracking with an ageing payables ledger, bank-statement reconciliation, configurable tax rules covering VAT checks and withholding tax deducted at source, and a reporting suite whose every figure is totalled in SQL rather than estimated — spend by month, supplier and department, ageing bands, and what falls due next. It flags price rises, over-invoicing, short deliveries and anything billed against an order nobody approved — before the money leaves. Documents arrive by upload, by phone camera, or by email to a per-organization address with an approved-sender list. Approved, matched invoices can be exported as tracked CSV files for your accountant or your accounting software's import, with each invoice kept to one file at a time. You can ask questions about what you owe and who you spend with in plain English: an assistant picks one of a fixed set of reports and words the result, every figure is totalled from your own records, and it cannot invent a number. It never moves money by itself.";
+  "InvoiceParsed is an AI-powered accounts payable platform. It starts by extracting data from invoices, receipts and bank statements — turning a PDF or image into structured data (vendor, line items, tax and totals) in seconds, exportable to Excel, a QuickBooks-compatible CSV, or JSON, with a confidence score on every field and no templates to build. Every plan also validates the arithmetic and dates, flags duplicate invoices, shows each document beside its extracted fields for review with an audit trail of corrections, and works from a phone camera. From the Pro plan it runs the rest of the payables cycle on top of that: supplier records, purchase orders with approval, goods receipts, three-way matching that checks each invoice against what was ordered and what actually arrived, approval workflows that route an invoice to the right person by amount, department or supplier, payment tracking with an ageing payables ledger, bank-statement reconciliation, configurable tax rules covering VAT checks and withholding tax deducted at source, and a reporting suite whose every figure is totalled in SQL rather than estimated — spend by month, supplier and department, ageing bands, and what falls due next. It flags price rises, over-invoicing, short deliveries and anything billed against an order nobody approved — before the money leaves. Documents arrive by upload, by phone camera, or by email to a per-organization address with an approved-sender list. Approved, matched invoices can be exported as tracked CSV files for your accountant or your accounting software's import, with each invoice kept to one file at a time. You can ask questions about what you owe and who you spend with in plain English: an assistant picks one of a fixed set of reports and words the result, every figure is totalled from your own records, and it cannot invent a number. It never moves money by itself.";
 
 export const STATS = [
   ["5 sec", "Avg. extraction"],
@@ -49,6 +49,57 @@ export const FEATURES = [
   { icon: "GitCompareArrows", title: "Three-way matching", desc: "Pro: every invoice checked against the order it bills and the delivery that arrived. Price rises, over-invoicing, short deliveries and lines nobody ordered are flagged before payment." },
   { icon: "ShieldCheck", title: "Private by design", desc: "Your documents are processed for extraction only — no training, no resale of your data." },
 ];
+
+// The controls between "we read it" and "we matched it". Its own section
+// because they are a different promise from both neighbours: FEATURES is
+// extraction, PAYABLES_SECTION is the purchasing cycle, and this is "can you
+// trust what came out, and who changed it". Each card says which plan it is on,
+// because most of it is on every plan and the page must not imply otherwise -
+// nor promise Free users something that needs Pro.
+export const CONTROL_SECTION = {
+  eyebrow: "Step two · check and review",
+  title: "Trust the data before it moves on",
+  blurb:
+    "Reading an invoice is only useful if you can tell when it was read wrongly. Every document is checked, compared with what you already hold, and reviewed against the original, with a record of every change.",
+  features: [
+    {
+      icon: "ListChecks",
+      plan: "All plans",
+      title: "Validation you can configure",
+      desc: "Line items must add up to the subtotal, the subtotal plus tax to the total, and dates must make sense (missing, malformed, due before issued, suspiciously old). Choose which fields your organization requires and how confident the AI must be before a value passes. Validation reports a problem and never silently changes a figure.",
+    },
+    {
+      icon: "Copy",
+      plan: "All plans",
+      title: "Duplicate detection",
+      desc: "The same file, the same invoice number from one supplier, the same supplier, amount and date, or a near match a few days apart. Matches are shown side by side for a person to confirm or dismiss. Nothing is deleted or rejected automatically.",
+    },
+    {
+      icon: "FileSearch",
+      plan: "All plans",
+      title: "Review against the original",
+      desc: "The scanned document sits next to the extracted fields. Correct any value and the original reading, your change, who made it, when and why are kept as an audit trail. Low-confidence fields are flagged so you review what the AI was unsure about.",
+    },
+    {
+      icon: "Smartphone",
+      plan: "All plans",
+      title: "Capture and review on your phone",
+      desc: "Photograph a receipt or invoice with your camera, then review the result on a card layout built for a small screen. Install it to your home screen from the browser; there is nothing to download from a store.",
+    },
+    {
+      icon: "Tags",
+      plan: "Pro",
+      title: "Automatic categories",
+      desc: "Keyword and supplier rules file each invoice under a category, which then routes approvals and groups your spend reports. A purchase order's category always wins over a keyword guess, a person's choice wins over a rule, and each invoice shows which of the three decided.",
+    },
+    {
+      icon: "Gauge",
+      plan: "Pro",
+      title: "Supplier scorecards",
+      desc: "Spend, invoice counts and price movements per supplier, with the sample size beside every figure. How quickly you pay them is measured too, because a scorecard that only grades the supplier is no use for running the relationship.",
+    },
+  ],
+};
 
 // The accounts-payable module (Pro and above). Separate from FEATURES because
 // it is a different promise: FEATURES is "we read your documents accurately",

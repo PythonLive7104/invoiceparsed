@@ -24,6 +24,11 @@ import {
   Sparkles,
   User,
   Building2,
+  ListChecks,
+  Copy,
+  Tags,
+  FileSearch,
+  Smartphone,
 } from "lucide-react";
 import { MarketingNav } from "@/components/marketing/MarketingNav";
 import { Hero } from "@/components/marketing/Hero";
@@ -38,6 +43,7 @@ import { PAGE_META } from "@/content/pages";
 import {
   ANSWER,
   AUDIENCES,
+  CONTROL_SECTION,
   FEATURES,
   PAYABLES_SECTION,
   REPORTING,
@@ -54,6 +60,7 @@ const ICONS = {
   Upload, ScanLine, FileJson, Gauge, Clock, ShieldCheck, Layers, User,
   Building2, ClipboardList, GitCompareArrows, PackageCheck, Stamp, Landmark,
   Receipt, Wallet, BarChart3, ShieldAlert, Sparkles, FileSpreadsheet,
+  ListChecks, Copy, Tags, FileSearch, Smartphone,
 };
 const audiences = AUDIENCES;
 const features = FEATURES;
@@ -140,6 +147,50 @@ export default function Landing() {
                   <p className="mt-2 text-sm leading-relaxed text-slate-400">{f.desc}</p>
                 </div>
               </Reveal>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Controls between extraction and the purchasing cycle: validation,
+          duplicates, review, mobile, categories, scorecards. Each card carries
+          its plan, since most of it is free and some of it is Pro. */}
+      <section id="controls" className="relative py-24 sm:py-28">
+        <div className="container-page">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <span className="text-sm font-semibold text-brand-400">{CONTROL_SECTION.eyebrow}</span>
+            <h2 className="mt-3 text-balance text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+              {CONTROL_SECTION.title}
+            </h2>
+            <p className="mt-4 text-lg text-slate-400">{CONTROL_SECTION.blurb}</p>
+          </Reveal>
+
+          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {CONTROL_SECTION.features.map((f, i) => {
+              const Icon = ICONS[f.icon];
+              return (
+                <Reveal key={f.title} delay={i * 0.05}>
+                  <div className="group glass h-full rounded-2xl p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand-400/30">
+                    <div className="flex items-start justify-between">
+                      <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-500/10 text-brand-300 ring-1 ring-inset ring-brand-400/20 transition-colors group-hover:bg-brand-500/20">
+                        <Icon size={20} />
+                      </div>
+                      <span
+                        className={cn(
+                          "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                          f.plan === "All plans"
+                            ? "bg-emerald-500/10 text-emerald-300"
+                            : "bg-brand-500/10 text-brand-300",
+                        )}
+                      >
+                        {f.plan}
+                      </span>
+                    </div>
+                    <h3 className="mt-5 text-lg font-semibold text-white">{f.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-400">{f.desc}</p>
+                  </div>
+                </Reveal>
               );
             })}
           </div>
