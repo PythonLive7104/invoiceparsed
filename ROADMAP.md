@@ -608,7 +608,12 @@ existing rows.
 *Still to do:* plan *tiers* themselves (enterprise, per-seat, usage dimensions)
 are untouched — only the provider changed. The cancel button is done
 (`SubscriptionCard` on the billing page: confirm step, cancels at period end,
-shows the end date afterwards, hidden without `billing:manage`). Sandbox verification against the real Bachs API has
+shows the end date afterwards, hidden without `billing:manage`).
+*Setup requirement:* the three Bachs products (`BACHS_PRODUCT_*`) must be
+**recurring monthly**. A one-time product completes checkout but creates no
+subscription, so there are no renewals, no `customer.subscription.*` events and
+nothing for the cancel button to act on. Confirmed recurring on 2026-12-13;
+read-only calls against the live API authenticate. Sandbox verification against the real Bachs API has
 not been run.
 
 
