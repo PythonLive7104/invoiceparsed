@@ -25,3 +25,8 @@ pytest==8.3.3
 # Exercises the REAL queue in tests rather than only the inline fallback.
 fakeredis==2.41.0
 ruff==0.8.4
+# A hung test fails after pytest.ini's `timeout` instead of blocking the whole
+# run (a full serial run once sat idle for hours with nothing to show for it).
+pytest-timeout==2.4.0
+# Opt-in parallel runs: `pytest -n 4`. Not on by default, so CI stays serial.
+pytest-xdist==3.9.0
